@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+/* Professional Print Media Overrides */
+@media print {
+  @page {
+    size: auto;
+    margin: 6mm 10mm;
+  }
+
+  /* Force background colors and remove browser header/footers */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    text-shadow: none !important;
+  }
+
+  /* Hide navigation, sidebar, headers, and modal backdrops on direct window.print() */
+  header,
+  aside,
+  nav,
+  button,
+  .no-print {
+    display: none !important;
+  }
+
+  .fixed.inset-0 {
+    background: transparent !important;
+    position: static !important;
+  }
+
+  /* High contrast readable printing */
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}

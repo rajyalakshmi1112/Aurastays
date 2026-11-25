@@ -1,0 +1,21 @@
+{
+  "name": "aurastays",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AURAStays - Unified Hotel, Restaurant and Hospitality Operations Platform",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@hms/api",
+    "dev:web": "npm run dev --workspace=@hms/web",
+    "build": "npm run build --workspaces",
+    "db:generate": "npm run generate --workspace=@hms/database",
+    "db:migrate": "npm run migrate --workspace=@hms/database",
+    "db:studio": "npm run studio --workspace=@hms/database"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.5"
+  }
+}
