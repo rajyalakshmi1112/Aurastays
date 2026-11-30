@@ -599,7 +599,7 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
           { id: 'rooms', label: `🏨 Booked & Empty Rooms (${allRooms.length})`, icon: BedDouble },
           { id: 'members', label: `⭐ Membership List (${INITIAL_MEMBERS_LIST.length})`, icon: CreditCard },
           { id: 'orders', label: `🍽️ Room F&B Orders (${orders.length})`, icon: UtensilsCrossed },
-          { id: 'logs', label: `📋 Coming & Going Logs (${INITIAL_MOVEMENT_LOGS.length})`, icon: ArrowDownRight },
+          { id: 'logs', label: `📋 All Activity Logs & Movement (${INITIAL_MOVEMENT_LOGS.length})`, icon: ArrowDownRight },
         ].map((tab) => {
           const isSelected = activeTab === tab.id;
           return (

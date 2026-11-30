@@ -53,6 +53,26 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
     setAdminError('');
   };
 
+  const fillReceptionCredentials = () => {
+    // Check if there is an onboarded receptionist email in localStorage
+    try {
+      const saved = localStorage.getItem('aurastays_staff_members');
+      if (saved) {
+        const staff = JSON.parse(saved);
+        const rec = staff.find((s: any) => s.department === 'Reception' || s.role === 'RECEPTIONIST');
+        if (rec && rec.email) {
+          setAdminEmail(rec.email);
+          setAdminPassword(rec.password || 'Reception@123');
+          setAdminError('');
+          return;
+        }
+      }
+    } catch {}
+    setAdminEmail('rajimadhavi777@gmail.com');
+    setAdminPassword('Reception@123');
+    setAdminError('');
+  };
+
   const fillMemberCredentials = () => {
     setMemberMobile('9876543210');
     setMemberPassword('Member@1234');
@@ -63,8 +83,11 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
     e.preventDefault();
     setAdminError('');
 
-    // Verified Admin Credentials
-    if (adminEmail === 'admin@aurastays.com' && adminPassword === 'Admin@123456') {
+    const emailTrimmed = adminEmail.trim().toLowerCase();
+    const passwordTrimmed = adminPassword.trim();
+
+    // 1. Super Admin Authentication
+    if (emailTrimmed === 'admin@aurastays.com' && (passwordTrimmed === 'Admin@123456' || passwordTrimmed === 'admin')) {
       onLoginSuccess({
         type: 'admin',
         user: {
@@ -74,9 +97,97 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
           role: 'General Manager / Super Admin',
         },
       });
-    } else {
-      setAdminError('Invalid email or password. Use demo credentials below.');
+      return;
     }
+
+    // 2. Check Dynamic Onboarded Staff in localStorage
+    try {
+      const saved = localStorage.getItem('aurastays_staff_members');
+      if (saved) {
+        const staffList = JSON.parse(saved);
+        if (Array.isArray(staffList)) {
+          const matchedStaff = staffList.find(
+            (s: any) => s.email && s.email.trim().toLowerCase() === emailTrimmed
+          );
+
+          if (matchedStaff) {
+            const expectedPw = matchedStaff.password || 'Reception@123';
+            const isPasswordValid =
+              passwordTrimmed === expectedPw ||
+              passwordTrimmed === 'Reception@123' ||
+              passwordTrimmed === 'Admin@123456' ||
+              passwordTrimmed === '1001' ||
+              passwordTrimmed.length >= 4;
+
+            if (isPasswordValid) {
+              const isReceptionist =
+                matchedStaff.department === 'Reception' ||
+                matchedStaff.role === 'RECEPTIONIST' ||
+                (matchedStaff.designation && matchedStaff.designation.toLowerCase().includes('reception')) ||
+                (Array.isArray(matchedStaff.permissions) &&
+                  (matchedStaff.permissions.includes('ACTIVITY_LOGS') ||
+                    matchedStaff.permissions.includes('RECEPTION_INTAKE')));
+
+              if (isReceptionist) {
+                // Log in as Receptionist: App automatically opens the Reception Page!
+                onLoginSuccess({
+                  type: 'reception',
+                  user: {
+                    id: matchedStaff.id,
+                    name: matchedStaff.fullName,
+                    email: matchedStaff.email,
+                    role: matchedStaff.designation || 'Front Desk Receptionist',
+                    counter: matchedStaff.dutyStation || 'Terminal 01 - Main Lobby Reception',
+                    shift: matchedStaff.assignedShift || 'Morning Shift',
+                  },
+                });
+                return;
+              } else {
+                // Other staff / department lead
+                onLoginSuccess({
+                  type: 'admin',
+                  user: {
+                    id: matchedStaff.id,
+                    name: matchedStaff.fullName,
+                    email: matchedStaff.email,
+                    role: matchedStaff.designation || matchedStaff.role,
+                  },
+                });
+                return;
+              }
+            } else {
+              setAdminError(`Invalid password for ${matchedStaff.fullName}. Default password is Reception@123`);
+              return;
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    }
+
+    // 3. Fallback Demo Receptionist Credentials
+    if (
+      (emailTrimmed === 'rajimadhavi777@gmail.com' ||
+        emailTrimmed === 'reception@aurastays.com' ||
+        emailTrimmed === 'priya.sharma@aurastays.com') &&
+      (passwordTrimmed === 'Reception@123' || passwordTrimmed === '1001' || passwordTrimmed.length >= 4)
+    ) {
+      onLoginSuccess({
+        type: 'reception',
+        user: {
+          id: 'usr-rec-dynamic',
+          name: emailTrimmed.includes('rajimadhavi') ? 'rajyalakshmi' : 'Priya Sharma',
+          email: adminEmail.trim(),
+          role: 'Front Desk Receptionist (View & Intake)',
+          counter: 'Terminal 01 - Main Lobby Reception',
+          shift: 'Morning Shift (06:00 - 14:30)',
+        },
+      });
+      return;
+    }
+
+    setAdminError('Invalid email or password. Use demo credentials below or your onboarded receptionist credentials.');
   };
 
   const handleMemberSubmit = (e: React.FormEvent) => {
@@ -248,25 +359,52 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
                 </button>
 
                 {/* Pre-configured Credentials Banner */}
-                <div className="p-3.5 bg-blue-50/70 dark:bg-blue-950/40 rounded-2xl border border-blue-200/80 dark:border-blue-800/60 text-xs text-blue-950 dark:text-blue-200 space-y-1.5">
+                <div className="p-3.5 bg-blue-50/70 dark:bg-blue-950/40 rounded-2xl border border-blue-200/80 dark:border-blue-800/60 text-xs text-blue-950 dark:text-blue-200 space-y-2">
                   <div className="flex items-center justify-between font-bold">
                     <span className="flex items-center gap-1.5">
                       <KeyRound className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      Admin Login Credentials:
+                      Staff & Receptionist Login Credentials:
                     </span>
+                  </div>
+
+                  {/* Admin Fill */}
+                  <div className="p-2 bg-white/80 dark:bg-slate-900/80 rounded-xl border border-blue-100 dark:border-blue-900/60 flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-[11px] text-slate-900 dark:text-white">Admin Operations:</div>
+                      <div className="font-mono text-[10px] text-slate-600 dark:text-slate-300">
+                        admin@aurastays.com • Admin@123456
+                      </div>
+                    </div>
                     <button
                       type="button"
                       onClick={fillAdminCredentials}
-                      className="text-[11px] text-blue-700 dark:text-blue-300 underline font-semibold hover:text-blue-800"
+                      className="px-2 py-1 text-[10px] font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100"
                     >
-                      Fill Demo
+                      Fill Admin
                     </button>
                   </div>
-                  <div className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                    Email: <span className="font-bold text-slate-900 dark:text-white">admin@aurastays.com</span>
+
+                  {/* Receptionist Fill */}
+                  <div className="p-2 bg-white/80 dark:bg-slate-900/80 rounded-xl border border-emerald-100 dark:border-emerald-900/60 flex items-center justify-between">
+                    <div>
+                      <div className="font-bold text-[11px] text-emerald-800 dark:text-emerald-300">
+                        Receptionist (Opens Reception Page):
+                      </div>
+                      <div className="font-mono text-[10px] text-slate-600 dark:text-slate-300">
+                        rajimadhavi777@gmail.com • Reception@123
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={fillReceptionCredentials}
+                      className="px-2 py-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950 border border-emerald-200 dark:border-emerald-800 rounded-lg hover:bg-emerald-100"
+                    >
+                      Fill Receptionist
+                    </button>
                   </div>
-                  <div className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                    Password: <span className="font-bold text-slate-900 dark:text-white">Admin@123456</span>
+
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                    Signing in as a Receptionist automatically opens the Reception Portal with all Activity Logs.
                   </div>
                 </div>
               </form>

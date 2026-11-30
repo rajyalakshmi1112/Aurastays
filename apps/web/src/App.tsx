@@ -501,9 +501,29 @@ export default function App() {
     );
   }
 
-  // 3. IF LEGACY RECEPTION SESSION: Elevate to full hotel operations platform
+  // 3. IF LOGGED IN AS RECEPTIONIST: Open Dedicated Reception Page with Full Activity Logs
   if (authSession.type === 'reception') {
-    authSession.type = 'admin';
+    return (
+      <>
+        <ToastContainer toasts={toasts} onDismiss={removeToast} />
+        <ReceptionPortalView
+          receptionist={{
+            id: authSession.user.id,
+            name: authSession.user.name,
+            email: authSession.user.email,
+            role: authSession.user.role || 'Front Desk Receptionist',
+            counter: authSession.user.counter || 'Terminal 01 - Main Lobby Reception',
+            shift: authSession.user.shift || 'Morning Shift',
+          }}
+          reservations={reservations}
+          orders={orders}
+          onLogout={handleLogout}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          isEmbeddedInAdmin={false}
+        />
+      </>
+    );
   }
 
   // 4. IF LOGGED IN AS ADMIN / STAFF: Render Full Operations Platform

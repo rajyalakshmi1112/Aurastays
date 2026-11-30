@@ -285,6 +285,10 @@ export interface UserAccount {
   dutyStatus?: 'ON_DUTY' | 'STANDBY' | 'ON_LEAVE' | 'OFF_DUTY' | 'ONBOARDING';
   emergencyContact?: string;
   idProofType?: string;
+  permissions?: string[];
+  password?: string;
+  credentialsEmailSent?: boolean;
+  credentialsSentAt?: string;
 }
 
 // Room Booking & Reception Management (FIFO)

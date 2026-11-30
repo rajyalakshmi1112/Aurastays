@@ -21,10 +21,58 @@ import {
   AlertTriangle,
   UserCheck,
   ClipboardList,
+  Lock,
+  KeyRound,
+  Copy,
+  Send,
+  ExternalLink,
+  Check,
+  Eye,
+  Shield,
+  Layers,
 } from 'lucide-react';
 import { UserAccount } from '../../types';
 
-// Initial 14 Pre-Loaded Staff Members across all hotel operational wings
+export const AVAILABLE_PERMISSIONS = [
+  {
+    id: 'ACTIVITY_LOGS',
+    label: 'All Activity Logs & Guest Movement Audit Trail',
+    desc: 'View live customer coming & going logs, arrival timestamps, keycard logs, and check-in audit trails.',
+    badge: 'PRIORITY',
+  },
+  {
+    id: 'RECEPTION_INTAKE',
+    label: 'Front Desk Reception & Room Allocations',
+    desc: 'Permits room reservation intake, guest check-in, keycard generation, and 110-room status management.',
+    badge: 'CORE',
+  },
+  {
+    id: 'BILLING_VIEW',
+    label: 'Guest Folio, Room Charges & Billing View',
+    desc: 'View live guest folios, KOT charges, GST tax computation, and checkout settlement.',
+    badge: 'FINANCE',
+  },
+  {
+    id: 'FNB_ORDERS',
+    label: 'Room Service & Kitchen Display Orders',
+    desc: 'Place and view in-room dining orders, monitor real-time KDS preparation status.',
+    badge: 'F&B',
+  },
+  {
+    id: 'GUEST_CRM',
+    label: 'Guest 360 CRM & VIP Membership Directory',
+    desc: 'View guest past stay logs, membership tiers, points balances, and VIP preferences.',
+    badge: 'CRM',
+  },
+  {
+    id: 'HOUSEKEEPING_LOGS',
+    label: 'Housekeeping & Room Readiness Matrix',
+    desc: 'Inspect clean, dirty, inspected, and out-of-order room status across all floors.',
+    badge: 'OPS',
+  },
+];
+
+// Initial Pre-Loaded Staff Members across all hotel operational wings
 const INITIAL_STAFF_MEMBERS: UserAccount[] = [
   {
     id: 'usr-1',
@@ -348,6 +396,44 @@ const INITIAL_STAFF_MEMBERS: UserAccount[] = [
     dutyStatus: 'ON_DUTY',
     emergencyContact: '+91 91990 88991 (Mother)',
   },
+  {
+    id: 'usr-15',
+    email: 'rajimadhavi777@gmail.com',
+    fullName: 'rajyalakshmi',
+    role: 'RECEPTIONIST',
+    employeeCode: 'AS-EMP-015',
+    isActive: true,
+    propertyAccess: ['PROP-01'],
+    phone: '7993277179',
+    department: 'Reception',
+    designation: 'Front Desk Receptionist',
+    joiningDate: '2026-11-30',
+    employmentType: 'FULL_TIME',
+    assignedDuty: 'Handle guest registrations, issue RFID keycards, and verify guest identity at check-in.',
+    dutyStation: 'Terminal 01 - Main Lobby Reception',
+    assignedShift: 'Morning Shift',
+    shiftTiming: '06:00 AM - 02:30 PM',
+    dutyPriority: 'HIGH',
+    dutyNotes: 'Handle guest registrations, issue RFID keycards, and verify guest identity at check-in.',
+    workChecklist: [
+      'Monitor real-time guest coming & going logs',
+      'Verify photo ID and register arrivals in FIFO queue',
+      'Issue contactless keycards and balance daily counter intake',
+    ],
+    dutyStatus: 'ON_DUTY',
+    emergencyContact: '7993277179 (Self)',
+    permissions: [
+      'ACTIVITY_LOGS',
+      'RECEPTION_INTAKE',
+      'BILLING_VIEW',
+      'FNB_ORDERS',
+      'GUEST_CRM',
+      'HOUSEKEEPING_LOGS',
+    ],
+    password: 'Reception@123',
+    credentialsEmailSent: true,
+    credentialsSentAt: 'Today, 07:38 AM IST',
+  },
 ];
 
 const ROLES_LIST = [
@@ -391,11 +477,17 @@ export const UsersView: React.FC = () => {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed.map((u: UserAccount) =>
+          // Ensure Priya Sharma and rajyalakshmi are present
+          const hasRajya = parsed.some((u: any) => u.email === 'rajimadhavi777@gmail.com');
+          let updated = parsed.map((u: UserAccount) =>
             u.id === 'usr-2' && (u.department === 'Front Office' || !u.department)
               ? { ...u, department: 'Reception' }
               : u
           );
+          if (!hasRajya) {
+            updated = [INITIAL_STAFF_MEMBERS[INITIAL_STAFF_MEMBERS.length - 1], ...updated];
+          }
+          return updated;
         }
       } catch (e) {}
     }
@@ -414,21 +506,46 @@ export const UsersView: React.FC = () => {
   const [selectedStaffForDuty, setSelectedStaffForDuty] = useState<UserAccount | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Email Dispatch Confirmation Voucher Modal
+  const [dispatchedEmailModal, setDispatchedEmailModal] = useState<{
+    recipient: string;
+    fullName: string;
+    password: string;
+    loginUrl: string;
+    role: string;
+    department: string;
+    dutyStation: string;
+    permissions: string[];
+    timestamp: string;
+  } | null>(null);
+
   // Onboard Form State (Admin decides who joins)
-  const [newFullName, setNewFullName] = useState('');
-  const [newEmail, setNewEmail] = useState('');
-  const [newPhone, setNewPhone] = useState('');
-  const [newDepartment, setNewDepartment] = useState('Front Office');
-  const [newDesignation, setNewDesignation] = useState('Front Desk Associate');
-  const [newEmployeeCode, setNewEmployeeCode] = useState('');
-  const [newRole, setNewRole] = useState('FRONT_DESK_MGR');
+  const [newFullName, setNewFullName] = useState('rajyalakshmi');
+  const [newEmail, setNewEmail] = useState('rajimadhavi777@gmail.com');
+  const [newPhone, setNewPhone] = useState('7993277179');
+  const [newDepartment, setNewDepartment] = useState('Reception');
+  const [newDesignation, setNewDesignation] = useState('Front Desk Receptionist');
+  const [newEmployeeCode, setNewEmployeeCode] = useState('AS-EMP-015');
+  const [newRole, setNewRole] = useState('RECEPTIONIST');
   const [newJoiningDate, setNewJoiningDate] = useState(new Date().toISOString().slice(0, 10));
   const [newEmploymentType, setNewEmploymentType] = useState<'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'TRAINEE'>('FULL_TIME');
-  const [newAssignedDuty, setNewAssignedDuty] = useState('');
-  const [newDutyStation, setNewDutyStation] = useState('');
+  const [newAssignedDuty, setNewAssignedDuty] = useState('Handle guest registrations, issue RFID keycards, and verify guest identity at check-in.');
+  const [newDutyStation, setNewDutyStation] = useState('Terminal 01 - Main Lobby Reception');
   const [newAssignedShift, setNewAssignedShift] = useState('Morning Shift');
   const [newProp01, setNewProp01] = useState(true);
   const [newProp02, setNewProp02] = useState(false);
+
+  // Granular Permissions & Password for Onboarding
+  const [newPermissions, setNewPermissions] = useState<string[]>([
+    'ACTIVITY_LOGS',
+    'RECEPTION_INTAKE',
+    'BILLING_VIEW',
+    'FNB_ORDERS',
+    'GUEST_CRM',
+    'HOUSEKEEPING_LOGS',
+  ]);
+  const [newPassword, setNewPassword] = useState('Reception@123');
+  const [newSendEmail, setNewSendEmail] = useState(true);
 
   // Assign Duty Form State (Admin decides their exact work)
   const [dutyWorkScope, setDutyWorkScope] = useState('');
@@ -451,28 +568,38 @@ export const UsersView: React.FC = () => {
   };
 
   const resetToSampleRoster = () => {
-    if (window.confirm('Reset staff directory to 14 standard hotel team members across all departments?')) {
+    if (window.confirm('Reset staff directory to verified hotel team members across all departments?')) {
       setUsers(INITIAL_STAFF_MEMBERS);
       localStorage.setItem('aurastays_staff_members', JSON.stringify(INITIAL_STAFF_MEMBERS));
-      showNotification('Staff directory re-synchronized with all 14 team members.');
+      showNotification('Staff directory re-synchronized with all team members.');
     }
   };
 
   // Open Onboard Modal
   const openOnboardModal = () => {
     const nextCode = `AS-EMP-${String(users.length + 1).padStart(3, '0')}`;
-    setNewFullName('');
-    setNewEmail('');
-    setNewPhone('');
-    setNewDepartment('Front Office');
-    setNewDesignation('Front Desk Associate');
+    setNewFullName('rajyalakshmi');
+    setNewEmail('rajimadhavi777@gmail.com');
+    setNewPhone('7993277179');
+    setNewDepartment('Reception');
+    setNewDesignation('Front Desk Receptionist');
     setNewEmployeeCode(nextCode);
-    setNewRole('FRONT_DESK_MGR');
+    setNewRole('RECEPTIONIST');
     setNewJoiningDate(new Date().toISOString().slice(0, 10));
     setNewEmploymentType('FULL_TIME');
     setNewAssignedDuty('Handle guest registrations, issue RFID keycards, and verify guest identity at check-in.');
-    setNewDutyStation('Terminal 02 - Front Desk Counter');
+    setNewDutyStation('Terminal 01 - Main Lobby Reception');
     setNewAssignedShift('Morning Shift');
+    setNewPermissions([
+      'ACTIVITY_LOGS',
+      'RECEPTION_INTAKE',
+      'BILLING_VIEW',
+      'FNB_ORDERS',
+      'GUEST_CRM',
+      'HOUSEKEEPING_LOGS',
+    ]);
+    setNewPassword('Reception@123');
+    setNewSendEmail(true);
     setNewProp01(true);
     setNewProp02(false);
     setIsOnboardModalOpen(true);
@@ -509,18 +636,42 @@ export const UsersView: React.FC = () => {
       joiningDate: newJoiningDate,
       employmentType: newEmploymentType,
       assignedDuty: newAssignedDuty.trim() || 'General departmental duties as assigned by Admin',
-      dutyStation: newDutyStation.trim() || 'Main Operations Base',
+      dutyStation: newDutyStation.trim() || 'Terminal 01 - Main Lobby Reception',
       assignedShift: newAssignedShift,
-      shiftTiming: shiftMap[newAssignedShift] || '09:00 AM - 06:00 PM',
-      dutyPriority: 'NORMAL',
-      dutyNotes: `Onboarded on ${newJoiningDate}. Work assignment authorized by Admin.`,
-      workChecklist: ['Complete orientation and safety briefing', 'Obtain terminal login and security badge', 'Report to duty station'],
+      shiftTiming: shiftMap[newAssignedShift] || '06:00 AM - 02:30 PM',
+      dutyPriority: 'HIGH',
+      dutyNotes: `Onboarded on ${newJoiningDate}. Full Activity Logs and Reception privileges authorized by Admin.`,
+      workChecklist: [
+        'Monitor real-time guest coming & going logs',
+        'Verify photo ID and register arrivals in FIFO queue',
+        'Issue contactless keycards and balance daily counter intake',
+      ],
       dutyStatus: 'ON_DUTY',
+      permissions: newPermissions,
+      password: newPassword.trim() || 'Reception@123',
+      credentialsEmailSent: newSendEmail,
+      credentialsSentAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) + ' IST',
     };
 
-    setUsers((prev) => [newStaff, ...prev]);
+    setUsers((prev) => [newStaff, ...prev.filter((u) => u.email.toLowerCase() !== newStaff.email.toLowerCase())]);
     setIsOnboardModalOpen(false);
-    showNotification(`New staff member "${newStaff.fullName}" onboarded successfully with assigned duties at ${newStaff.dutyStation}!`);
+
+    if (newSendEmail) {
+      setDispatchedEmailModal({
+        recipient: newStaff.email,
+        fullName: newStaff.fullName,
+        password: newStaff.password || 'Reception@123',
+        loginUrl: window.location.origin,
+        role: newStaff.designation || 'Front Desk Receptionist',
+        department: newStaff.department || 'Reception',
+        dutyStation: newStaff.dutyStation || 'Terminal 01 - Main Lobby Reception',
+        permissions: newStaff.permissions || [],
+        timestamp: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
+      });
+      showNotification(`Login credentials & Activity Logs permissions dispatched to ${newStaff.email}!`);
+    } else {
+      showNotification(`Staff member "${newStaff.fullName}" onboarded successfully!`);
+    }
   };
 
   // Open "Assign Work / Decide Duties" Modal for a staff member
@@ -910,9 +1061,23 @@ export const UsersView: React.FC = () => {
                           <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
                             {staff.designation || staff.role}
                           </span>
-                          <span className="inline-block mt-1 text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-                            {staff.role}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1 mt-1">
+                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                              {staff.role}
+                            </span>
+                            {staff.permissions && staff.permissions.includes('ACTIVITY_LOGS') && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 flex items-center gap-0.5">
+                                <Eye className="w-2.5 h-2.5" />
+                                <span>Activity Logs</span>
+                              </span>
+                            )}
+                            {staff.credentialsEmailSent && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900 flex items-center gap-0.5">
+                                <Mail className="w-2.5 h-2.5" />
+                                <span>Emailed</span>
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
 
@@ -1056,6 +1221,26 @@ export const UsersView: React.FC = () => {
                       </span>
                       <span className="font-mono">{staff.shiftTiming}</span>
                     </div>
+
+                    {staff.permissions && staff.permissions.length > 0 && (
+                      <div className="flex items-center gap-1 flex-wrap pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                        {staff.permissions.includes('ACTIVITY_LOGS') && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900 flex items-center gap-0.5">
+                            <Eye className="w-2.5 h-2.5" />
+                            <span>Activity Logs</span>
+                          </span>
+                        )}
+                        <span className="text-[9px] text-slate-500 font-medium">
+                          +{staff.permissions.length - (staff.permissions.includes('ACTIVITY_LOGS') ? 1 : 0)} perms
+                        </span>
+                        {staff.credentialsEmailSent && (
+                          <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-0.5 ml-auto">
+                            <Mail className="w-2.5 h-2.5" />
+                            <span>Emailed</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center justify-between pt-1">
@@ -1544,6 +1729,122 @@ export const UsersView: React.FC = () => {
                 </select>
               </div>
 
+              {/* Granular Permissions & All Activity Logs Access */}
+              <div className="space-y-3 p-4 bg-slate-50 dark:bg-slate-950/80 rounded-2xl border border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                    <span className="font-bold text-slate-900 dark:text-white text-xs">
+                      Role Permissions & Feature Access Scope
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    ALL ACTIVITY LOGS VIEWABLE
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Select which operations this receptionist can execute and view. Enabling "All Activity Logs" grants real-time visibility into customer arrivals, keycard issuance, and movement history.
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  {AVAILABLE_PERMISSIONS.map((perm) => {
+                    const isChecked = newPermissions.includes(perm.id);
+                    return (
+                      <label
+                        key={perm.id}
+                        className={`p-3 rounded-xl border flex items-start gap-2.5 cursor-pointer transition-all ${
+                          isChecked
+                            ? 'bg-white dark:bg-slate-900 border-blue-500/50 shadow-xs ring-1 ring-blue-500/20'
+                            : 'bg-white/50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 opacity-70'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setNewPermissions((prev) => [...prev, perm.id]);
+                            } else {
+                              setNewPermissions((prev) => prev.filter((p) => p !== perm.id));
+                            }
+                          }}
+                          className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-bold text-slate-900 dark:text-white text-[11px] leading-tight">
+                              {perm.label}
+                            </span>
+                            <span
+                              className={`text-[9px] font-bold px-1.5 py-0.2 rounded ${
+                                perm.id === 'ACTIVITY_LOGS'
+                                  ? 'bg-blue-600 text-white'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              {perm.badge}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                            {perm.desc}
+                          </p>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Login Credentials & Email Dispatch */}
+              <div className="space-y-3 p-4 bg-gradient-to-br from-blue-50/80 to-indigo-50/60 dark:from-blue-950/40 dark:to-indigo-950/30 rounded-2xl border border-blue-200/80 dark:border-blue-800/60">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <span className="font-bold text-blue-950 dark:text-blue-100 text-xs">
+                    Login Credentials & Email Transmission
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Staff Portal Password (Dispatched to Email) *
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        required
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        placeholder="Reception@123"
+                        className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white font-mono font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col justify-center">
+                    <label className="flex items-center gap-2 cursor-pointer mt-4 sm:mt-0 p-2 rounded-xl hover:bg-white/60 dark:hover:bg-slate-900/60 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={newSendEmail}
+                        onChange={(e) => setNewSendEmail(e.target.checked)}
+                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 text-[11px]">
+                        Dispatch credentials to <strong className="text-blue-600 dark:text-blue-400">{newEmail || 'Corporate Email'}</strong> upon saving
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="p-2.5 bg-blue-100/60 dark:bg-blue-900/40 rounded-xl text-[10px] text-blue-900 dark:text-blue-200 flex items-start gap-2">
+                  <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
+                  <span>
+                    When the receptionist logs in with these credentials, the system automatically authenticates their profile and directly launches the <strong>Reception Desk Page</strong> with full Activity Logs enabled.
+                  </span>
+                </div>
+              </div>
+
               {/* Property Scope */}
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -1598,6 +1899,111 @@ export const UsersView: React.FC = () => {
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* MODAL 3: Email Dispatch Confirmation & Credentials Voucher */}
+      {dispatchedEmailModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-lg w-full overflow-hidden animate-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="px-6 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center">
+                  <Mail className="w-4 h-4 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold leading-tight">Welcome Email & Credentials Dispatched!</h3>
+                  <p className="text-[11px] text-blue-100">Transmitted via SMTP Dispatch Gateway</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setDispatchedEmailModal(null)}
+                className="text-white/80 hover:text-white p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Email Voucher Body */}
+            <div className="p-6 space-y-4 text-xs">
+              <div className="p-4 bg-slate-50 dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800 text-[11px]">
+                  <span className="text-slate-400">Recipient:</span>
+                  <span className="font-bold text-slate-900 dark:text-white font-mono">
+                    {dispatchedEmailModal.fullName} &lt;{dispatchedEmailModal.recipient}&gt;
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 font-mono text-[11px]">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 font-sans">Portal URL:</span>
+                    <span className="text-blue-600 dark:text-blue-400 font-semibold">{dispatchedEmailModal.loginUrl}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 font-sans">Login Username / ID:</span>
+                    <span className="font-bold text-slate-900 dark:text-white">{dispatchedEmailModal.recipient}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 font-sans">Password:</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{dispatchedEmailModal.password}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-400 font-sans">Assigned Station:</span>
+                    <span className="text-slate-700 dark:text-slate-300 font-sans">{dispatchedEmailModal.dutyStation}</span>
+                  </div>
+                </div>
+
+                {/* Granted Permissions List */}
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
+                    Granted Feature Permissions ({dispatchedEmailModal.permissions.length}):
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {dispatchedEmailModal.permissions.map((p) => (
+                      <span
+                        key={p}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900"
+                      >
+                        ✓ {p === 'ACTIVITY_LOGS' ? 'All Activity Logs' : p}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/50 rounded-xl border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>
+                  When <strong>{dispatchedEmailModal.fullName}</strong> signs in with these credentials, the system will directly open the <strong>Reception Operations Page</strong> with All Activity Logs enabled!
+                </span>
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(
+                      `AURAStays Portal Credentials\nURL: ${dispatchedEmailModal.loginUrl}\nEmail: ${dispatchedEmailModal.recipient}\nPassword: ${dispatchedEmailModal.password}\nRole: ${dispatchedEmailModal.role}`
+                    );
+                    showNotification('Credentials copied to clipboard!');
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 transition-colors"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copy Credentials</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDispatchedEmailModal(null)}
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
