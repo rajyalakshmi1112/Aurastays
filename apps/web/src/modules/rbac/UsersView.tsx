@@ -674,6 +674,21 @@ export const UsersView: React.FC = () => {
     }
   };
 
+  // Open Credentials & Share Modal
+  const openCredentialsModal = (staff: UserAccount) => {
+    setDispatchedEmailModal({
+      recipient: staff.email,
+      fullName: staff.fullName,
+      password: staff.password || 'Reception@123',
+      loginUrl: window.location.origin,
+      role: staff.designation || staff.role,
+      department: staff.department || 'Hospitality',
+      dutyStation: staff.dutyStation || 'Main Operations Base',
+      permissions: staff.permissions || ['ACTIVITY_LOGS', 'RECEPTION_INTAKE'],
+      timestamp: staff.credentialsSentAt || 'Active',
+    });
+  };
+
   // Open "Assign Work / Decide Duties" Modal for a staff member
   const openAssignDutyModal = (staff: UserAccount) => {
     setSelectedStaffForDuty(staff);
@@ -1139,6 +1154,15 @@ export const UsersView: React.FC = () => {
                       <td className="py-3 px-3.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
+                            onClick={() => openCredentialsModal(staff)}
+                            className="px-2.5 py-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/80 hover:bg-emerald-100 dark:hover:bg-emerald-900 border border-emerald-200 dark:border-emerald-800 rounded-xl transition-all flex items-center gap-1 shadow-2xs"
+                            title="View login passcode, email details, and copy credentials"
+                          >
+                            <KeyRound className="w-3.5 h-3.5" />
+                            <span>Login Passcode</span>
+                          </button>
+
+                          <button
                             onClick={() => openAssignDutyModal(staff)}
                             className="px-2.5 py-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/80 hover:bg-blue-100 dark:hover:bg-blue-900 border border-blue-200 dark:border-blue-800 rounded-xl transition-all flex items-center gap-1 shadow-2xs"
                             title="Decide and change work duties for this staff member"
@@ -1254,13 +1278,24 @@ export const UsersView: React.FC = () => {
                       {staff.dutyStatus || 'ON_DUTY'}
                     </span>
 
-                    <button
-                      onClick={() => openAssignDutyModal(staff)}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5"
-                    >
-                      <ClipboardList className="w-3.5 h-3.5" />
-                      <span>Decide Work</span>
-                    </button>
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        onClick={() => openCredentialsModal(staff)}
+                        className="px-2.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/80 hover:bg-emerald-100 dark:hover:bg-emerald-900 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-xl text-xs font-bold transition-all flex items-center gap-1 shadow-2xs"
+                        title="View employee login credentials, passcode, and sharing options"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>Passcode</span>
+                      </button>
+
+                      <button
+                        onClick={() => openAssignDutyModal(staff)}
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition-colors flex items-center gap-1.5"
+                      >
+                        <ClipboardList className="w-3.5 h-3.5" />
+                        <span>Decide Work</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))
@@ -1972,6 +2007,32 @@ export const UsersView: React.FC = () => {
                 </div>
               </div>
 
+              {/* Offline notice */}
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl border border-amber-200 dark:border-amber-800 text-[11px] text-amber-900 dark:text-amber-200">
+                <div className="font-bold flex items-center gap-1.5 mb-1 text-amber-800 dark:text-amber-300">
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                  <span>Offline Development Server Notice</span>
+                </div>
+                <p className="text-slate-600 dark:text-slate-300 text-[11px] leading-relaxed">
+                  In this local dev environment (localhost), external SMTP relay (e.g. Gmail API / SendGrid) is simulated. Real email delivery to external inboxes requires an outbound mail server. However, <strong>these login credentials are fully active right now in the portal!</strong>
+                </p>
+              </div>
+
+              {/* Step-by-Step Login Instructions */}
+              <div className="p-3.5 bg-slate-100 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700/80 text-xs space-y-2">
+                <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <ExternalLink className="w-4 h-4 text-blue-600" />
+                  <span>How {dispatchedEmailModal.fullName} logs in right now:</span>
+                </div>
+                <ol className="list-decimal list-inside space-y-1 text-slate-600 dark:text-slate-300 font-medium text-[11px]">
+                  <li>Open the portal at <span className="font-mono text-blue-600 dark:text-blue-400 font-bold">{dispatchedEmailModal.loginUrl}</span></li>
+                  <li>Click on the <strong className="text-slate-900 dark:text-white">Staff / Operations</strong> tab</li>
+                  <li>Enter Email: <code className="bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-blue-600 dark:text-blue-400 font-bold">{dispatchedEmailModal.recipient}</code></li>
+                  <li>Enter Password: <code className="bg-slate-200 dark:bg-slate-700 px-1.5 py-0.5 rounded text-emerald-600 dark:text-emerald-400 font-bold">{dispatchedEmailModal.password}</code></li>
+                  <li>Click <strong className="text-slate-900 dark:text-white">Sign In to Hotel Management</strong> &rarr; Reception Page opens instantly!</li>
+                </ol>
+              </div>
+
               <div className="p-3 bg-emerald-50 dark:bg-emerald-950/50 rounded-xl border border-emerald-200 dark:border-emerald-800 text-[11px] text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <span>
@@ -1980,25 +2041,54 @@ export const UsersView: React.FC = () => {
               </div>
 
               {/* Actions */}
-              <div className="flex items-center justify-between pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(
-                      `AURAStays Portal Credentials\nURL: ${dispatchedEmailModal.loginUrl}\nEmail: ${dispatchedEmailModal.recipient}\nPassword: ${dispatchedEmailModal.password}\nRole: ${dispatchedEmailModal.role}`
-                    );
-                    showNotification('Credentials copied to clipboard!');
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 transition-colors"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Copy Credentials</span>
-                </button>
+              <div className="flex items-center justify-between pt-2 flex-wrap gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(
+                        `🏨 AURAStays Hotel Management Portal Credentials\n\n` +
+                        `👤 Name: ${dispatchedEmailModal.fullName}\n` +
+                        `🌐 Portal URL: ${dispatchedEmailModal.loginUrl}\n` +
+                        `📧 Username: ${dispatchedEmailModal.recipient}\n` +
+                        `🔑 Password: ${dispatchedEmailModal.password}\n` +
+                        `🏷️ Role: ${dispatchedEmailModal.role}\n` +
+                        `📍 Assigned Station: ${dispatchedEmailModal.dutyStation}\n` +
+                        `⚡ Direct Login Tab: Staff / Operations\n`
+                      );
+                      showNotification('Credentials copied to clipboard!');
+                    }}
+                    className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 transition-colors"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy</span>
+                  </button>
+
+                  <a
+                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
+                      `🏨 *AURAStays Hotel Portal Login*\n\n` +
+                      `Hello ${dispatchedEmailModal.fullName},\nYour staff credentials have been created by Admin:\n\n` +
+                      `• *Portal:* ${dispatchedEmailModal.loginUrl}\n` +
+                      `• *Login Tab:* Staff / Operations\n` +
+                      `• *Email:* ${dispatchedEmailModal.recipient}\n` +
+                      `• *Password:* ${dispatchedEmailModal.password}\n` +
+                      `• *Designation:* ${dispatchedEmailModal.role}\n` +
+                      `• *Duty Station:* ${dispatchedEmailModal.dutyStation}\n\n` +
+                      `_Please sign in to access your Reception desk & activity logs._`
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors shadow-2xs"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Share via WhatsApp</span>
+                  </a>
+                </div>
 
                 <button
                   type="button"
                   onClick={() => setDispatchedEmailModal(null)}
-                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
+                  className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors ml-auto"
                 >
                   Done
                 </button>
