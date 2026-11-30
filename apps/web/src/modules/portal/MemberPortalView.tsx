@@ -754,9 +754,9 @@ export const MemberPortalView = ({
                     expires: '15 Nov 2027',
                   },
                   {
-                    title: '$50 Lotus Spa & Wellness Voucher',
+                    title: '₹4,000 Lotus Spa & Wellness Voucher',
                     outlet: 'Signature Ayurvedic Wellness treatments',
-                    code: 'SPA-VOUCH-50',
+                    code: 'SPA-VOUCH-4000',
                     expires: '28 Feb 2027',
                   },
                 ].map((v, i) => (

@@ -217,7 +217,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </span>
           </div>
           <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-            17 Nov 2026 • 25 Modules Active
+            17 Nov 2026 &bull; 25 Modules Active
           </p>
         </div>
       </aside>

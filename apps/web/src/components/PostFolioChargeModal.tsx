@@ -117,7 +117,7 @@ export const PostFolioChargeModal: React.FC<PostFolioChargeModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Net Bill Amount ($) *
+                Net Bill Amount (₹ INR) *
               </label>
               <input
                 type="number"

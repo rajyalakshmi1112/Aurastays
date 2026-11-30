@@ -40,7 +40,7 @@ export const ReceptionHubModal: React.FC<ReceptionHubModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-                  HPOS Reception Hub
+                  AURAStays Reception Hub
                 </h3>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800">
                   Dual-Phase Reception
@@ -204,7 +204,7 @@ export const ReceptionHubModal: React.FC<ReceptionHubModalProps> = ({
 
         {/* Footer */}
         <div className="px-6 py-3.5 border-t border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-          <span>HPOS Reception System • Integrated with FIFO Allocation Engine</span>
+          <span>AURAStays Reception System &bull; Integrated with FIFO Allocation Engine</span>
           <button
             onClick={onClose}
             className="px-3 py-1 text-xs font-semibold rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"

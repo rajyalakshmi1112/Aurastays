@@ -250,7 +250,7 @@ export const QuickCheckInModal: React.FC<QuickCheckInModalProps> = ({
             </div>
 
             <div>
-              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Total Estimated Amount ($)</label>
+              <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Total Estimated Amount (₹ INR)</label>
               <input
                 type="number"
                 step="0.01"

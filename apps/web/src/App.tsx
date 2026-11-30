@@ -9,6 +9,8 @@ import {
   ConciergeBell,
   CalendarClock,
   ArrowRight,
+  Search,
+  Sparkles,
 } from 'lucide-react';
 
 import { Header } from './components/Header';
@@ -461,7 +463,7 @@ export default function App() {
           addToast(
             'success',
             'Charge Posted to Room Folio',
-            `$${amount.toFixed(2)} from ${outlet} (Ref: ${reference}) posted to Room ${r.roomNumber}.`
+            `₹${amount.toFixed(2)} from ${outlet} (Ref: ${reference}) posted to Room ${r.roomNumber}.`
           );
           return { ...r, folioBalance: updatedBal };
         }
@@ -620,8 +622,103 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Top 4 KPI Metrics Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              {/* Universal Search Live Results Banner */}
+              {searchQuery.trim() !== '' && (
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border-2 border-blue-500/40 p-5 shadow-lg space-y-3 animate-in fade-in">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Search className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Universal Search Results for "{searchQuery}" ({reservations.filter((r) =>
+                          r.guestName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          r.roomNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          r.bookingReference.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (r.roomType && r.roomType.toLowerCase().includes(searchQuery.toLowerCase()))
+                        ).length} Bookings Found)
+                      </h3>
+                    </div>
+                    <button
+                      onClick={() => setSearchQuery('')}
+                      className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    >
+                      Clear Search
+                    </button>
+                  </div>
+
+                  {reservations.filter((r) =>
+                    r.guestName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    r.roomNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    r.bookingReference.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    (r.roomType && r.roomType.toLowerCase().includes(searchQuery.toLowerCase()))
+                  ).length === 0 ? (
+                    <div className="py-4 text-center text-xs text-slate-400">
+                      No guests, rooms, or booking references matched "{searchQuery}".
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {reservations
+                        .filter((r) =>
+                          r.guestName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          r.roomNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          r.bookingReference.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (r.roomType && r.roomType.toLowerCase().includes(searchQuery.toLowerCase()))
+                        )
+                        .map((res) => (
+                          <div
+                            key={res.id}
+                            className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                          >
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-slate-900 dark:text-white text-sm">{res.guestName}</span>
+                                <span className="px-2 py-0.5 rounded font-mono font-bold bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                                  Room {res.roomNumber}
+                                </span>
+                                <span
+                                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                    res.status === 'CHECKED_IN'
+                                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                                      : 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'
+                                  }`}
+                                >
+                                  {res.status.replace('_', ' ')}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                Ref: {res.bookingReference} • {res.roomType} • Stay: {res.checkInDate} to {res.checkOutDate} • Folio: ₹{res.folioBalance.toLocaleString()}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              {res.status === 'CHECKED_IN' && (
+                                <button
+                                  onClick={() => {
+                                    setSelectedGuest(res);
+                                    setIsFolioModalOpen(true);
+                                  }}
+                                  className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition-colors cursor-pointer"
+                                >
+                                  Open Folio
+                                </button>
+                              )}
+                              {res.status === 'CONFIRMED' && (
+                                <button
+                                  onClick={() => handleCheckInGuest(res.id)}
+                                  className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs transition-colors cursor-pointer"
+                                >
+                                  Check In
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Top 5 Realtime KPI Metrics Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5">
                 <MetricCard
                   title="Occupancy Rate"
                   value={`${metrics.occupancyRate}%`}
@@ -635,22 +732,32 @@ export default function App() {
 
                 <MetricCard
                   title="Average Daily Rate (ADR)"
-                  value={`$${metrics.adr.toFixed(2)}`}
+                  value={`₹${metrics.adr.toFixed(2)}`}
                   change={metrics.adrChange}
                   icon={TrendingUp}
                   iconColor="text-indigo-600 dark:text-indigo-400"
                   iconBg="bg-indigo-50 dark:bg-indigo-950/60"
-                  subtitle="RevPAR $0.00"
+                  subtitle="Average Tariff Realized"
+                />
+
+                <MetricCard
+                  title="RevPAR (Rev per Room)"
+                  value={`₹${((metrics.adr * metrics.occupancyRate) / 100).toFixed(2)}`}
+                  change={metrics.occupancyChange}
+                  icon={Sparkles}
+                  iconColor="text-emerald-600 dark:text-emerald-400"
+                  iconBg="bg-emerald-50 dark:bg-emerald-950/60"
+                  subtitle="ADR × Occupancy %"
                 />
 
                 <MetricCard
                   title="Gross Revenue Today"
-                  value={`$${metrics.dailyRevenue.toLocaleString()}`}
+                  value={`₹${metrics.dailyRevenue.toLocaleString()}`}
                   change={metrics.revenueChange}
                   icon={DollarSign}
                   iconColor="text-blue-600 dark:text-blue-400"
                   iconBg="bg-blue-50 dark:bg-blue-950/60"
-                  subtitle="Fresh Billing Ledger"
+                  subtitle="Rooms + F&B + Banquets"
                 />
 
                 <MetricCard
@@ -658,8 +765,8 @@ export default function App() {
                   value={`${metrics.inHouseGuests}`}
                   change={0}
                   icon={Users}
-                  iconColor="text-blue-600 dark:text-blue-400"
-                  iconBg="bg-blue-50 dark:bg-blue-950/60"
+                  iconColor="text-cyan-600 dark:text-cyan-400"
+                  iconBg="bg-cyan-50 dark:bg-cyan-950/60"
                   subtitle={`${metrics.arrivalsToday} Due In • ${metrics.departuresToday} Due Out`}
                 />
               </div>

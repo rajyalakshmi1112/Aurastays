@@ -182,7 +182,7 @@ export interface LaundryOrderRecord {
   id: string;
   roomNumber: string;
   guestName: string;
-  serviceType: 'WASH_AND_FOLD' | 'DRY_CLEAN' | 'EXPRESS';
+  serviceType: 'WASH_AND_FOLD' | 'DRY_CLEAN' | 'EXPRESS' | 'PRESSING';
   itemCount: number;
   amount: number;
   status: 'COLLECTED' | 'IN_PROCESS' | 'READY' | 'DELIVERED';
@@ -228,7 +228,7 @@ export interface AssetWorkOrder {
   assetName: string;
   location: string;
   issue: string;
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'EMERGENCY';
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'EMERGENCY' | 'CRITICAL';
   status: 'OPEN' | 'IN_PROGRESS' | 'WAITING_PARTS' | 'RESOLVED';
   assignedTech: string;
   roomBlocked?: string;

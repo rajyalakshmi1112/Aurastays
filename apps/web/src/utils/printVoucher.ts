@@ -378,7 +378,7 @@ export function printBookingVoucher(booking: ReceptionBookingRecord) {
         <span style="font-family: monospace; font-size: 9px; color: #475569;">*${booking.bookingRef}*</span>
       </div>
       <div style="text-align: right;">
-        HPOS Reception Management Engine • Strict FIFO Verified<br>
+        AURAStays Reception Management Engine &bull; Strict FIFO Verified<br>
         Printed on ${printTimestamp}
       </div>
     </div>

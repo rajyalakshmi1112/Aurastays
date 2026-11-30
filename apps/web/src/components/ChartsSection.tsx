@@ -128,7 +128,7 @@ export const ChartsSection: React.FC = () => {
                       {outlet.name}
                     </span>
                     <span className="font-bold text-slate-900 dark:text-white">
-                      ${outlet.revenue.toLocaleString()}
+                      ₹{outlet.revenue.toLocaleString()}
                     </span>
                   </div>
 

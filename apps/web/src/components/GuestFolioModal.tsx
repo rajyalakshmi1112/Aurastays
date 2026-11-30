@@ -91,7 +91,7 @@ export const GuestFolioModal: React.FC<GuestFolioModalProps> = ({
                     <td className={`py-2.5 px-3 text-right font-mono font-bold ${
                       line.amount < 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-900 dark:text-white'
                     }`}>
-                      {line.amount < 0 ? `-$${Math.abs(line.amount).toFixed(2)}` : `$${line.amount.toFixed(2)}`}
+                      {line.amount < 0 ? `-₹${Math.abs(line.amount).toFixed(2)}` : `₹${line.amount.toFixed(2)}`}
                     </td>
                   </tr>
                 ))}
@@ -100,7 +100,7 @@ export const GuestFolioModal: React.FC<GuestFolioModalProps> = ({
                 <tr className="bg-slate-50 dark:bg-slate-950/80 font-bold border-t border-slate-800">
                   <td colSpan={3} className="py-3 px-3 text-slate-700 dark:text-slate-300">Net Folio Balance Due</td>
                   <td className="py-3 px-3 text-right text-emerald-700 dark:text-emerald-400 font-mono text-sm">
-                    ${guest.folioBalance.toFixed(2)}
+                    ₹{guest.folioBalance.toFixed(2)}
                   </td>
                 </tr>
               </tfoot>

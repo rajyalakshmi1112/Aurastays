@@ -66,7 +66,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <Calendar className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                 Audit Date: 17 Nov 2026
               </span>
-              <span className="text-slate-300 dark:text-slate-600">•</span>
+              <span className="text-slate-300 dark:text-slate-600">&bull;</span>
               <span>Prop ID: PROP-01</span>
             </div>
           </div>
