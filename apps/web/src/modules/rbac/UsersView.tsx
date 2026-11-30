@@ -58,8 +58,8 @@ const INITIAL_STAFF_MEMBERS: UserAccount[] = [
     isActive: true,
     propertyAccess: ['PROP-01'],
     phone: '+91 98765 43211',
-    department: 'Front Office',
-    designation: 'Front Desk Shift Lead',
+    department: 'Reception',
+    designation: 'Front Desk Receptionist & Shift Lead',
     joiningDate: '2024-02-01',
     employmentType: 'FULL_TIME',
     assignedDuty: 'VIP Guest Welcome, Express Check-In, Keycard Allocation & Lobby Guest Flow',
@@ -353,6 +353,7 @@ const INITIAL_STAFF_MEMBERS: UserAccount[] = [
 const ROLES_LIST = [
   { code: 'SUPER_ADMIN', label: 'Super Admin / Executive Manager' },
   { code: 'GENERAL_MGR', label: 'General Manager' },
+  { code: 'RECEPTIONIST', label: 'Front Desk Receptionist (View & Intake)' },
   { code: 'FRONT_DESK_MGR', label: 'Front Desk Lead / Supervisor' },
   { code: 'RESTAURANT_MGR', label: 'Restaurant & F&B Manager' },
   { code: 'CHEF_KDS', label: 'Executive Chef (KDS Routing)' },
@@ -363,8 +364,9 @@ const ROLES_LIST = [
 
 const DEPARTMENTS = [
   'All Departments',
-  'General Administration',
+  'Reception',
   'Front Office',
+  'General Administration',
   'Housekeeping',
   'Food & Beverage',
   'Culinary & Kitchen',
@@ -388,7 +390,13 @@ export const UsersView: React.FC = () => {
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((u: UserAccount) =>
+            u.id === 'usr-2' && (u.department === 'Front Office' || !u.department)
+              ? { ...u, department: 'Reception' }
+              : u
+          );
+        }
       } catch (e) {}
     }
     return INITIAL_STAFF_MEMBERS;
@@ -1397,7 +1405,16 @@ export const UsersView: React.FC = () => {
                   </label>
                   <select
                     value={newDepartment}
-                    onChange={(e) => setNewDepartment(e.target.value)}
+                    onChange={(e) => {
+                      const dept = e.target.value;
+                      setNewDepartment(dept);
+                      if (dept === 'Reception') {
+                        setNewDesignation('Front Desk Receptionist');
+                        setNewDutyStation('Terminal 01 - Main Lobby Reception');
+                        setNewAssignedDuty('Handle guest registrations, issue RFID keycards, and verify guest identity at check-in.');
+                        setNewRole('RECEPTIONIST');
+                      }
+                    }}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   >
                     {DEPARTMENTS.filter((d) => d !== 'All Departments').map((d) => (

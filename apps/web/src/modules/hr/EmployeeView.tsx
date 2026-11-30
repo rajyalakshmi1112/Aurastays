@@ -96,6 +96,7 @@ const INITIAL_EMPLOYEES: EmployeeRecord[] = [
 ];
 
 const DEPARTMENTS = [
+  'Reception',
   'Front Office',
   'Food & Beverage',
   'Kitchen & Culinary',
@@ -116,6 +117,7 @@ const SHIFT_OPTIONS = [
 ];
 
 const COMMON_ROLES_BY_DEPT: Record<string, string[]> = {
+  'Reception': ['Front Desk Receptionist', 'Chief Reception Officer', 'Lobby Greeter', 'Night Receptionist', 'VIP Desk Lead'],
   'Front Office': ['Front Desk Receptionist', 'Duty Manager', 'Concierge Lead', 'Guest Relations Officer', 'Night Auditor'],
   'Food & Beverage': ['F&B Captain', 'Head Sommelier / Bartender', 'Senior Steward', 'Room Service Lead', 'Barista'],
   'Kitchen & Culinary': ['Executive Chef', 'Executive Sous Chef', 'Line Cook', 'Pastry Chef', 'Commis Chef'],
