@@ -501,25 +501,12 @@ export default function App() {
     );
   }
 
-  // 3. IF LOGGED IN AS RECEPTIONIST (VIEW-ONLY): Render Dedicated Reception Desk Portal
+  // 3. IF LEGACY RECEPTION SESSION: Elevate to full hotel operations platform
   if (authSession.type === 'reception') {
-    return (
-      <>
-        <ToastContainer toasts={toasts} onDismiss={removeToast} />
-        <ReceptionPortalView
-          receptionist={authSession.user}
-          reservations={reservations}
-          orders={orders}
-          onLogout={handleLogout}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          isEmbeddedInAdmin={false}
-        />
-      </>
-    );
+    authSession.type = 'admin';
   }
 
-  // 4. IF LOGGED IN AS ADMIN: Render Full Operations Platform
+  // 4. IF LOGGED IN AS ADMIN / STAFF: Render Full Operations Platform
   return (
     <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased selection:bg-blue-100 selection:text-blue-900 transition-colors duration-200">
       {/* Toast Notification Layer */}

@@ -5,14 +5,7 @@ import {
   Mail,
   Lock,
   ArrowRight,
-  UserPlus,
-  Building2,
-  Award,
   KeyRound,
-  CheckCircle2,
-  Sparkles,
-  ConciergeBell,
-  Eye,
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -39,13 +32,8 @@ interface LoginPageProps {
 }
 
 export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPageProps) => {
-  const [activeTab, setActiveTab] = useState<'reception' | 'admin' | 'member'>('reception');
+  const [activeTab, setActiveTab] = useState<'admin' | 'member'>('admin');
   const [isRegistering, setIsRegistering] = useState(false);
-
-  // Reception form state
-  const [receptionEmail, setReceptionEmail] = useState('reception@aurastays.com');
-  const [receptionPassword, setReceptionPassword] = useState('Reception@123');
-  const [receptionError, setReceptionError] = useState('');
 
   // Admin form state
   const [adminEmail, setAdminEmail] = useState('');
@@ -59,13 +47,6 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
   const [memberTier, setMemberTier] = useState<'SILVER' | 'GOLD' | 'PLATINUM'>('GOLD');
   const [memberError, setMemberError] = useState('');
 
-  // Fill sample credentials
-  const fillReceptionCredentials = () => {
-    setReceptionEmail('reception@aurastays.com');
-    setReceptionPassword('Reception@123');
-    setReceptionError('');
-  };
-
   const fillAdminCredentials = () => {
     setAdminEmail('admin@aurastays.com');
     setAdminPassword('Admin@123456');
@@ -76,34 +57,6 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
     setMemberMobile('9876543210');
     setMemberPassword('Member@1234');
     setMemberError('');
-  };
-
-  const handleReceptionSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setReceptionError('');
-
-    // Verified Reception Credentials (or PIN 1001 or standard reception password)
-    const isValid =
-      (receptionEmail.trim().toLowerCase() === 'reception@aurastays.com' &&
-        (receptionPassword === 'Reception@123' || receptionPassword === '1001' || receptionPassword.length >= 4)) ||
-      receptionPassword === '1001' ||
-      receptionPassword === 'Reception@123';
-
-    if (isValid) {
-      onLoginSuccess({
-        type: 'reception',
-        user: {
-          id: 'usr-rec-1',
-          name: 'Priya Sharma (Duty Desk 01)',
-          email: receptionEmail.trim() || 'reception@aurastays.com',
-          role: 'Front Desk Receptionist (View Only)',
-          counter: 'Terminal 01 - Main Lobby Reception',
-          shift: 'Morning & Evening Desk Duty',
-        },
-      });
-    } else {
-      setReceptionError('Invalid credentials. Use demo credentials reception@aurastays.com / Reception@123');
-    }
   };
 
   const handleAdminSubmit = (e: React.FormEvent) => {
@@ -197,36 +150,21 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
       {/* Center Auth Card */}
       <div className="max-w-md w-full mx-auto my-6">
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/90 dark:border-slate-800 shadow-xl overflow-hidden">
-          {/* 3-Way Portal Switcher Tabs */}
+          {/* 2-Way Portal Switcher Tabs: Staff Operations & Member Portal */}
           <div className="p-1.5 bg-slate-100 dark:bg-slate-950/80 m-4 rounded-2xl flex border border-slate-200 dark:border-slate-800 gap-1">
-            <button
-              onClick={() => {
-                setActiveTab('reception');
-                setIsRegistering(false);
-              }}
-              className={`flex-1 py-2 px-1 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                activeTab === 'reception'
-                  ? 'bg-blue-600 text-white shadow-xs font-bold'
-                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
-              }`}
-            >
-              <ConciergeBell className="w-3.5 h-3.5 shrink-0" />
-              <span>Reception</span>
-            </button>
-
             <button
               onClick={() => {
                 setActiveTab('admin');
                 setIsRegistering(false);
               }}
-              className={`flex-1 py-2 px-1 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
                 activeTab === 'admin'
-                  ? 'bg-slate-800 text-white shadow-xs border border-slate-700 font-bold'
+                  ? 'bg-blue-600 text-white shadow-xs font-bold'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>Admin</span>
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>Staff / Operations</span>
             </button>
 
             <button
@@ -234,115 +172,21 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
                 setActiveTab('member');
                 setIsRegistering(false);
               }}
-              className={`flex-1 py-2 px-1 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 ${
                 activeTab === 'member'
                   ? 'bg-blue-600 text-white shadow-xs font-bold'
                   : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-200'
               }`}
             >
-              <Smartphone className="w-3.5 h-3.5 text-blue-300 shrink-0" />
-              <span>Member</span>
+              <Smartphone className="w-4 h-4 shrink-0" />
+              <span>Member Portal</span>
             </button>
           </div>
 
           {/* Form Content */}
           <div className="px-6 pb-6 pt-1">
-            {activeTab === 'reception' ? (
-              /* RECEPTION LOGIN (VIEW-ONLY) */
-              <form onSubmit={handleReceptionSubmit} className="space-y-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                      FRONT DESK VIEW-ONLY
-                    </span>
-                  </div>
-                  <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight mt-1">
-                    Reception Portal Sign-In
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    View booked/empty rooms, membership list, room F&B orders, and coming & going movement logs
-                  </p>
-                </div>
-
-                {receptionError && (
-                  <div className="p-3 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300 rounded-xl text-xs font-medium">
-                    {receptionError}
-                  </div>
-                )}
-
-                <div className="space-y-3 text-xs">
-                  <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Receptionist / Desk ID
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        required
-                        placeholder="reception@aurastays.com"
-                        value={receptionEmail}
-                        onChange={(e) => setReceptionEmail(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-900 dark:text-white"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Password or Terminal PIN
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="password"
-                        required
-                        placeholder="•••••••• or PIN 1001"
-                        value={receptionPassword}
-                        onChange={(e) => setReceptionPassword(e.target.value)}
-                        className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 text-slate-900 dark:text-white font-mono"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs rounded-xl shadow-md shadow-indigo-500/20 transition-all flex items-center justify-center gap-2 active:scale-[0.98]"
-                >
-                  <Eye className="w-4 h-4" />
-                  <span>Open Reception Desk (View Only)</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-
-                {/* Pre-configured Credentials Banner */}
-                <div className="p-3.5 bg-blue-50/70 dark:bg-blue-950/40 rounded-2xl border border-blue-200/80 dark:border-blue-800/60 text-xs text-blue-950 dark:text-blue-200 space-y-1.5">
-                  <div className="flex items-center justify-between font-bold">
-                    <span className="flex items-center gap-1.5">
-                      <KeyRound className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                      Reception Login Credentials:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={fillReceptionCredentials}
-                      className="text-[11px] text-blue-700 dark:text-blue-300 underline font-semibold hover:text-blue-800"
-                    >
-                      Fill Demo
-                    </button>
-                  </div>
-                  <div className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                    Email / ID: <span className="font-bold text-slate-900 dark:text-white">reception@aurastays.com</span>
-                  </div>
-                  <div className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                    Password: <span className="font-bold text-slate-900 dark:text-white">Reception@123</span> (or PIN: <span className="font-bold text-slate-900 dark:text-white">1001</span>)
-                  </div>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400 pt-0.5">
-                    Assigned Officer: Priya Sharma • Desk Terminal 01
-                  </div>
-                </div>
-              </form>
-            ) : activeTab === 'admin' ? (
-              /* ADMIN LOGIN */
+            {activeTab === 'admin' ? (
+              /* ADMIN / STAFF LOGIN */
               <form onSubmit={handleAdminSubmit} className="space-y-4">
                 <div>
                   <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">

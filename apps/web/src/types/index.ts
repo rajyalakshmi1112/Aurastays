@@ -269,6 +269,22 @@ export interface UserAccount {
   employeeCode: string;
   isActive: boolean;
   propertyAccess: string[];
+  // Extended fields for Staff Onboarding & Admin Work Decisions
+  phone?: string;
+  department?: string;
+  designation?: string;
+  joiningDate?: string;
+  employmentType?: 'FULL_TIME' | 'PART_TIME' | 'CONTRACT' | 'TRAINEE';
+  assignedDuty?: string; // Exact work / task assignment decided by Admin
+  dutyStation?: string; // Station/counter/floor where assigned
+  assignedShift?: string; // Shift schedule decided by Admin
+  shiftTiming?: string; // e.g. "06:00 AM - 02:30 PM"
+  dutyPriority?: 'NORMAL' | 'HIGH' | 'CRITICAL';
+  dutyNotes?: string; // Special instructions from Admin
+  workChecklist?: string[]; // Specific daily work milestones
+  dutyStatus?: 'ON_DUTY' | 'STANDBY' | 'ON_LEAVE' | 'OFF_DUTY' | 'ONBOARDING';
+  emergencyContact?: string;
+  idProofType?: string;
 }
 
 // Room Booking & Reception Management (FIFO)
