@@ -447,6 +447,64 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
     return INITIAL_MOVEMENT_LOGS;
   });
 
+  // Hydrate reception bookings, overrides, and movement logs from backend API (cross-browser sync)
+  const syncPortalStateToApi = (
+    nextBookings: ReservationRecord[],
+    nextOverrides: Record<string, 'VACANT_CLEAN' | 'VACANT_DIRTY'>,
+    nextLogs: MovementLog[]
+  ) => {
+    fetch('/api/v1/reception/portal-state', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        bookings: nextBookings,
+        roomOverrides: nextOverrides,
+        movementLogs: nextLogs,
+      }),
+    }).catch(() => {});
+  };
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/reception/portal-state')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (!active || !d?.success || !d.data) return;
+        const { bookings, roomOverrides, movementLogs: remoteLogs } = d.data;
+        if (Array.isArray(bookings) && bookings.length > 0) {
+          setDynamicReservations((prev) => {
+            const map = new Map<string, ReservationRecord>();
+            prev.forEach((r) => map.set(r.id, r));
+            bookings.forEach((r: ReservationRecord) => map.set(r.id, r));
+            const merged = Array.from(map.values());
+            try {
+              localStorage.setItem('aurastays_reception_bookings', JSON.stringify(merged));
+            } catch {}
+            return merged;
+          });
+        }
+        if (roomOverrides && typeof roomOverrides === 'object' && Object.keys(roomOverrides).length > 0) {
+          setRoomStatusOverrides((prev) => {
+            const merged = { ...prev, ...roomOverrides };
+            try {
+              localStorage.setItem('aurastays_room_overrides', JSON.stringify(merged));
+            } catch {}
+            return merged;
+          });
+        }
+        if (Array.isArray(remoteLogs) && remoteLogs.length > 0) {
+          setMovementLogs(remoteLogs);
+          try {
+            localStorage.setItem('aurastays_movement_logs', JSON.stringify(remoteLogs));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Keep dynamicReservations updated when prop changes
   useEffect(() => {
     setDynamicReservations((prev) => {
@@ -667,24 +725,20 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
       specialRequests: specialRequests.trim() || 'Front Desk Room Allocation',
     };
 
-    setDynamicReservations((prev) => {
-      const updated = [newRecord, ...prev];
-      try {
-        localStorage.setItem('aurastays_reception_bookings', JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
+    const updatedBookings = [newRecord, ...dynamicReservations];
+    setDynamicReservations(updatedBookings);
+    try {
+      localStorage.setItem('aurastays_reception_bookings', JSON.stringify(updatedBookings));
+    } catch {}
 
     onBookRoom?.(newRecord);
 
-    setRoomStatusOverrides((prev) => {
-      const next = { ...prev };
-      delete next[room.number];
-      try {
-        localStorage.setItem('aurastays_room_overrides', JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+    const nextOverrides = { ...roomStatusOverrides };
+    delete nextOverrides[room.number];
+    setRoomStatusOverrides(nextOverrides);
+    try {
+      localStorage.setItem('aurastays_room_overrides', JSON.stringify(nextOverrides));
+    } catch {}
 
     const newLog: MovementLog = {
       id: `mov-${Date.now()}`,
@@ -701,13 +755,13 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
       notes: specialRequests || 'Counter walk-in check-in',
     };
 
-    setMovementLogs((prev) => {
-      const updated = [newLog, ...prev];
-      try {
-        localStorage.setItem('aurastays_movement_logs', JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
+    const updatedLogs = [newLog, ...movementLogs];
+    setMovementLogs(updatedLogs);
+    try {
+      localStorage.setItem('aurastays_movement_logs', JSON.stringify(updatedLogs));
+    } catch {}
+
+    syncPortalStateToApi(updatedBookings, nextOverrides, updatedLogs);
 
     setIsBookingModalOpen(false);
 
@@ -745,25 +799,21 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
     if (!checkoutRoom) return;
     const r = checkoutRoom;
 
-    setDynamicReservations((prev) => {
-      const updated = prev.map((res) =>
-        res.roomNumber === r.number ? { ...res, status: 'CHECKED_OUT' as const } : res
-      );
-      try {
-        localStorage.setItem('aurastays_reception_bookings', JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
+    const updatedBookings = dynamicReservations.map((res) =>
+      res.roomNumber === r.number ? { ...res, status: 'CHECKED_OUT' as const } : res
+    );
+    setDynamicReservations(updatedBookings);
+    try {
+      localStorage.setItem('aurastays_reception_bookings', JSON.stringify(updatedBookings));
+    } catch {}
 
     onCheckoutRoom?.(r.number);
 
-    setRoomStatusOverrides((prev) => {
-      const next = { ...prev, [r.number]: 'VACANT_DIRTY' as const };
-      try {
-        localStorage.setItem('aurastays_room_overrides', JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+    const nextOverrides = { ...roomStatusOverrides, [r.number]: 'VACANT_DIRTY' as const };
+    setRoomStatusOverrides(nextOverrides);
+    try {
+      localStorage.setItem('aurastays_room_overrides', JSON.stringify(nextOverrides));
+    } catch {}
 
     const checkOutLog: MovementLog = {
       id: `mov-${Date.now()}`,
@@ -780,13 +830,13 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
       notes: 'Guest checked out successfully at Reception Desk',
     };
 
-    setMovementLogs((prev) => {
-      const updated = [checkOutLog, ...prev];
-      try {
-        localStorage.setItem('aurastays_movement_logs', JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
+    const updatedLogs = [checkOutLog, ...movementLogs];
+    setMovementLogs(updatedLogs);
+    try {
+      localStorage.setItem('aurastays_movement_logs', JSON.stringify(updatedLogs));
+    } catch {}
+
+    syncPortalStateToApi(updatedBookings, nextOverrides, updatedLogs);
 
     setIsCheckoutModalOpen(false);
     setCheckoutRoom(null);
@@ -799,13 +849,12 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
   };
 
   const handleMarkClean = (roomNumber: string) => {
-    setRoomStatusOverrides((prev) => {
-      const next = { ...prev, [roomNumber]: 'VACANT_CLEAN' as const };
-      try {
-        localStorage.setItem('aurastays_room_overrides', JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+    const nextOverrides = { ...roomStatusOverrides, [roomNumber]: 'VACANT_CLEAN' as const };
+    setRoomStatusOverrides(nextOverrides);
+    try {
+      localStorage.setItem('aurastays_room_overrides', JSON.stringify(nextOverrides));
+    } catch {}
+    syncPortalStateToApi(dynamicReservations, nextOverrides, movementLogs);
     setBookingNotification({
       type: 'success',
       text: `Room ${roomNumber} marked Clean & Ready for Intake.`,

@@ -28,6 +28,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { copyToClipboard } from '../../utils/clipboard';
 
 interface MemberPortalViewProps {
   memberData?: {
@@ -103,7 +104,7 @@ export const MemberPortalView = ({
   };
 
   const handleCopyCode = (code: string) => {
-    navigator.clipboard?.writeText(code);
+    void copyToClipboard(code);
     setCopiedCode(code);
     showToast(`Promo code ${code} copied to clipboard!`);
     setTimeout(() => setCopiedCode(null), 2500);

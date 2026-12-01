@@ -108,9 +108,9 @@ export const ReceptionBookingView: React.FC<ReceptionBookingViewProps> = ({
     setIsLoading(true);
     try {
       const [statsRes, slotsRes, bookingsRes] = await Promise.all([
-        fetch(`http://localhost:5000/api/v1/reception/dashboard-stats`),
-        fetch(`http://localhost:5000/api/v1/reception/slots?date=${selectedDate}`),
-        fetch(`http://localhost:5000/api/v1/reception/bookings`),
+        fetch(`/api/v1/reception/dashboard-stats`),
+        fetch(`/api/v1/reception/slots?date=${selectedDate}`),
+        fetch(`/api/v1/reception/bookings`),
       ]);
 
       if (statsRes.ok) {
@@ -144,7 +144,7 @@ export const ReceptionBookingView: React.FC<ReceptionBookingViewProps> = ({
       return;
     }
     try {
-      const res = await fetch('http://localhost:5000/api/v1/reception/verify-member', {
+      const res = await fetch('/api/v1/reception/verify-member', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ membershipId: memberIdInput.trim() }),
@@ -190,7 +190,7 @@ export const ReceptionBookingView: React.FC<ReceptionBookingViewProps> = ({
     };
 
     try {
-      const res = await fetch('http://localhost:5000/api/v1/reception/book', {
+      const res = await fetch('/api/v1/reception/book', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -224,7 +224,7 @@ export const ReceptionBookingView: React.FC<ReceptionBookingViewProps> = ({
       return;
     }
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/reception/bookings/${id}/cancel`, {
+      const res = await fetch(`/api/v1/reception/bookings/${id}/cancel`, {
         method: 'POST',
       });
       const d = await res.json();
@@ -240,7 +240,7 @@ export const ReceptionBookingView: React.FC<ReceptionBookingViewProps> = ({
   // Confirm Booking
   const handleConfirmBooking = async (id: string) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/reception/bookings/${id}/confirm`, {
+      const res = await fetch(`/api/v1/reception/bookings/${id}/confirm`, {
         method: 'POST',
       });
       const d = await res.json();
@@ -256,7 +256,7 @@ export const ReceptionBookingView: React.FC<ReceptionBookingViewProps> = ({
   // Complete Booking
   const handleCompleteBooking = async (id: string) => {
     try {
-      const res = await fetch(`http://localhost:5000/api/v1/reception/bookings/${id}/complete`, {
+      const res = await fetch(`/api/v1/reception/bookings/${id}/complete`, {
         method: 'POST',
       });
       const d = await res.json();

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   UserCog,
   Plus,
@@ -32,6 +32,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { UserAccount } from '../../types';
+import { copyToClipboard } from '../../utils/clipboard';
 
 export const AVAILABLE_PERMISSIONS = [
   {
@@ -557,9 +558,50 @@ export const UsersView: React.FC = () => {
   const [dutyNotes, setDutyNotes] = useState('');
   const [checklistInput, setChecklistInput] = useState('');
 
-  // Persist to localStorage whenever users change
+  const hasHydratedStaffRef = useRef(false);
+
+  // Hydrate shared staff directory from backend API for cross-browser parity
   useEffect(() => {
-    localStorage.setItem('aurastays_staff_members', JSON.stringify(users));
+    let active = true;
+    fetch('/api/v1/reception/staff')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (!active) return;
+        if (d?.success && Array.isArray(d.data) && d.data.length > 0) {
+          setUsers(d.data);
+          try {
+            localStorage.setItem('aurastays_staff_members', JSON.stringify(d.data));
+          } catch {}
+        } else {
+          // Seed server with initial/local roster for other browsers
+          fetch('/api/v1/reception/staff', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ staff: users }),
+          }).catch(() => {});
+        }
+        hasHydratedStaffRef.current = true;
+      })
+      .catch(() => {
+        hasHydratedStaffRef.current = true;
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Persist to localStorage and sync to backend whenever users change
+  useEffect(() => {
+    try {
+      localStorage.setItem('aurastays_staff_members', JSON.stringify(users));
+    } catch {}
+    if (hasHydratedStaffRef.current) {
+      fetch('/api/v1/reception/staff', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ staff: users }),
+      }).catch(() => {});
+    }
   }, [users]);
 
   const showNotification = (msg: string) => {
@@ -2045,8 +2087,8 @@ export const UsersView: React.FC = () => {
                 <div className="flex items-center gap-2 flex-wrap">
                   <button
                     type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(
+                    onClick={async () => {
+                      const copied = await copyToClipboard(
                         `🏨 AURAStays Hotel Management Portal Credentials\n\n` +
                         `👤 Name: ${dispatchedEmailModal.fullName}\n` +
                         `🌐 Portal URL: ${dispatchedEmailModal.loginUrl}\n` +
@@ -2056,7 +2098,7 @@ export const UsersView: React.FC = () => {
                         `📍 Assigned Station: ${dispatchedEmailModal.dutyStation}\n` +
                         `⚡ Direct Login Tab: Staff / Operations\n`
                       );
-                      showNotification('Credentials copied to clipboard!');
+                      showNotification(copied ? 'Credentials copied to clipboard!' : 'Copy failed — please copy manually.');
                     }}
                     className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 transition-colors"
                   >

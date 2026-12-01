@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   ShieldCheck,
   Smartphone,
@@ -39,6 +39,19 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [adminError, setAdminError] = useState('');
+  const [remoteStaff, setRemoteStaff] = useState<any[]>([]);
+
+  // Fetch shared staff roster on mount for cross-browser login & quick fill
+  useEffect(() => {
+    fetch('/api/v1/reception/staff')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((d) => {
+        if (d?.success && Array.isArray(d.data)) {
+          setRemoteStaff(d.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Member form state
   const [memberMobile, setMemberMobile] = useState('');
@@ -54,7 +67,17 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
   };
 
   const fillReceptionCredentials = () => {
-    // Check if there is an onboarded receptionist email in localStorage
+    // Check shared server roster first, then localStorage
+    const recFromServer = remoteStaff.find(
+      (s: any) => s.department === 'Reception' || s.role === 'RECEPTIONIST'
+    );
+    if (recFromServer && recFromServer.email) {
+      setAdminEmail(recFromServer.email);
+      setAdminPassword(recFromServer.password || 'Reception@123');
+      setAdminError('');
+      return;
+    }
+
     try {
       const saved = localStorage.getItem('aurastays_staff_members');
       if (saved) {
@@ -79,7 +102,7 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
     setMemberError('');
   };
 
-  const handleAdminSubmit = (e: React.FormEvent) => {
+  const handleAdminSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAdminError('');
 
@@ -100,7 +123,32 @@ export const LoginPage = ({ onLoginSuccess, theme, onToggleTheme }: LoginPagePro
       return;
     }
 
-    // 2. Check Dynamic Onboarded Staff in localStorage
+    // 2. Verify against Backend Cross-Browser Staff Registry first
+    try {
+      const res = await fetch('/api/v1/reception/staff/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: adminEmail.trim(), password: passwordTrimmed }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (d?.success && d.data) {
+          onLoginSuccess(d.data);
+          return;
+        }
+      } else if (res.status === 401) {
+        const errData = await res.json().catch(() => null);
+        // Only surface invalid password immediately if staff account exists on server
+        if (errData?.message && errData.message.includes('Invalid password')) {
+          setAdminError(errData.message);
+          return;
+        }
+      }
+    } catch {
+      // Fallback cleanly when API is unreachable
+    }
+
+    // 3. Check Dynamic Onboarded Staff in localStorage (offline fallback)
     try {
       const saved = localStorage.getItem('aurastays_staff_members');
       if (saved) {

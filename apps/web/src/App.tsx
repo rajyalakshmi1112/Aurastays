@@ -126,7 +126,7 @@ export default function App() {
   // Synchronize bookings from Reception FIFO API across all operational modules
   const syncBookingsFromApi = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/v1/reception/bookings');
+      const res = await fetch('/api/v1/reception/bookings');
       const d = await res.json();
       if (d.success && Array.isArray(d.data)) {
         const mapped: ReservationRecord[] = d.data.map((b: any) => ({

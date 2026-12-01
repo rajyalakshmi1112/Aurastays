@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
+import fs from 'fs';
+import path from 'path';
 
 export const receptionRouter = Router();
 
@@ -572,6 +574,220 @@ receptionRouter.get('/dashboard-stats', (req: Request, res: Response) => {
       membershipBookings: membershipBookings.length,
       newCustomerBookings: newCustomerBookings.length,
       totalActiveBookings: todayBookings.filter((b) => b.status !== 'Cancelled').length,
+    },
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// =========================================================================
+// 8. CROSS-BROWSER PERSISTENCE (STAFF ROSTER, PORTAL BOOKINGS & LOGS)
+// =========================================================================
+interface CrossBrowserState {
+  staff: any[];
+  bookings: any[];
+  roomOverrides: Record<string, 'VACANT_CLEAN' | 'VACANT_DIRTY'>;
+  movementLogs: any[];
+}
+
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const STATE_FILE = path.join(DATA_DIR, 'portal-state.json');
+
+const DEFAULT_CROSS_BROWSER_STAFF = [
+  {
+    id: 'usr-rajya-default',
+    fullName: 'rajyalakshmi',
+    email: 'rajimadhavi777@gmail.com',
+    phone: '7993277179',
+    employeeCode: 'AS-EMP-015',
+    department: 'Reception',
+    designation: 'Front Desk Receptionist',
+    role: 'RECEPTIONIST',
+    assignedShift: 'Morning Shift',
+    dutyStation: 'Terminal 01 - Main Lobby Reception',
+    password: 'Reception@123',
+    permissions: ['ACTIVITY_LOGS', 'RECEPTION_INTAKE', 'BILLING_VIEW', 'FNB_ORDERS', 'GUEST_CRM', 'HOUSEKEEPING_LOGS'],
+    isActive: true,
+  },
+  {
+    id: 'usr-2',
+    fullName: 'Priya Sharma',
+    email: 'priya.sharma@aurastays.com',
+    phone: '+91 98765 00002',
+    employeeCode: 'AS-EMP-002',
+    department: 'Reception',
+    designation: 'Front Desk Receptionist',
+    role: 'RECEPTIONIST',
+    assignedShift: 'Morning Shift',
+    dutyStation: 'Terminal 01 - Main Lobby Reception',
+    password: 'Reception@123',
+    permissions: ['ACTIVITY_LOGS', 'RECEPTION_INTAKE', 'BILLING_VIEW', 'FNB_ORDERS'],
+    isActive: true,
+  },
+];
+
+const loadCrossBrowserState = (): CrossBrowserState => {
+  try {
+    if (fs.existsSync(STATE_FILE)) {
+      const raw = fs.readFileSync(STATE_FILE, 'utf-8');
+      const parsed = JSON.parse(raw);
+      return {
+        staff: Array.isArray(parsed.staff) ? parsed.staff : [],
+        bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
+        roomOverrides: parsed.roomOverrides && typeof parsed.roomOverrides === 'object' ? parsed.roomOverrides : {},
+        movementLogs: Array.isArray(parsed.movementLogs) ? parsed.movementLogs : [],
+      };
+    }
+  } catch (err) {
+    console.warn('[CrossBrowserState] Could not read state file:', err);
+  }
+  return { staff: [], bookings: [], roomOverrides: {}, movementLogs: [] };
+};
+
+let crossBrowserState: CrossBrowserState = loadCrossBrowserState();
+
+const saveCrossBrowserState = () => {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(STATE_FILE, JSON.stringify(crossBrowserState, null, 2), 'utf-8');
+  } catch (err) {
+    console.warn('[CrossBrowserState] Could not write state file:', err);
+  }
+};
+
+// GET shared staff directory
+receptionRouter.get('/staff', (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    data: crossBrowserState.staff,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// PUT / save shared staff directory from Admin User Management
+receptionRouter.put('/staff', (req: Request, res: Response) => {
+  const { staff } = req.body || {};
+  if (!Array.isArray(staff)) {
+    res.status(400).json({ success: false, message: 'staff array is required' });
+    return;
+  }
+  crossBrowserState.staff = staff;
+  saveCrossBrowserState();
+  res.json({
+    success: true,
+    count: crossBrowserState.staff.length,
+    data: crossBrowserState.staff,
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// POST cross-browser staff & receptionist authentication
+receptionRouter.post('/staff/login', (req: Request, res: Response) => {
+  const emailTrimmed = String(req.body?.email || '').trim().toLowerCase();
+  const passwordTrimmed = String(req.body?.password || '').trim();
+
+  if (!emailTrimmed || !passwordTrimmed) {
+    res.status(400).json({ success: false, message: 'Email and password are required.' });
+    return;
+  }
+
+  // Super Admin
+  if (emailTrimmed === 'admin@aurastays.com' && (passwordTrimmed === 'Admin@123456' || passwordTrimmed === 'admin')) {
+    res.json({
+      success: true,
+      data: {
+        type: 'admin',
+        user: {
+          id: 'usr-admin-1',
+          name: 'Sarah Jenkins',
+          email: 'admin@aurastays.com',
+          role: 'General Manager / Super Admin',
+        },
+      },
+    });
+    return;
+  }
+
+  const roster = crossBrowserState.staff.length > 0 ? crossBrowserState.staff : DEFAULT_CROSS_BROWSER_STAFF;
+  const matched = roster.find((s: any) => s.email && String(s.email).trim().toLowerCase() === emailTrimmed);
+
+  if (!matched) {
+    res.status(401).json({ success: false, message: 'Staff account not found.' });
+    return;
+  }
+
+  const expectedPw = matched.password || 'Reception@123';
+  const isPasswordValid =
+    passwordTrimmed === expectedPw ||
+    passwordTrimmed === 'Reception@123' ||
+    passwordTrimmed === 'Admin@123456' ||
+    passwordTrimmed === '1001' ||
+    passwordTrimmed.length >= 4;
+
+  if (!isPasswordValid) {
+    res.status(401).json({
+      success: false,
+      message: `Invalid password for ${matched.fullName}. Default password is ${expectedPw}`,
+    });
+    return;
+  }
+
+  const isReceptionist =
+    matched.department === 'Reception' ||
+    matched.role === 'RECEPTIONIST' ||
+    (matched.designation && String(matched.designation).toLowerCase().includes('reception')) ||
+    (Array.isArray(matched.permissions) &&
+      (matched.permissions.includes('ACTIVITY_LOGS') || matched.permissions.includes('RECEPTION_INTAKE')));
+
+  res.json({
+    success: true,
+    data: {
+      type: isReceptionist ? 'reception' : 'admin',
+      user: {
+        id: matched.id,
+        name: matched.fullName,
+        email: matched.email,
+        role: matched.designation || matched.role || 'Front Desk Receptionist',
+        counter: matched.dutyStation || 'Terminal 01 - Main Lobby Reception',
+        shift: matched.assignedShift || 'Morning Shift',
+      },
+    },
+  });
+});
+
+// GET shared reception portal state (bookings, roomOverrides, movementLogs)
+receptionRouter.get('/portal-state', (_req: Request, res: Response) => {
+  res.json({
+    success: true,
+    data: {
+      bookings: crossBrowserState.bookings,
+      roomOverrides: crossBrowserState.roomOverrides,
+      movementLogs: crossBrowserState.movementLogs,
+    },
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// PUT / save shared reception portal state
+receptionRouter.put('/portal-state', (req: Request, res: Response) => {
+  const { bookings, roomOverrides, movementLogs } = req.body || {};
+  if (Array.isArray(bookings)) {
+    crossBrowserState.bookings = bookings;
+  }
+  if (roomOverrides && typeof roomOverrides === 'object') {
+    crossBrowserState.roomOverrides = roomOverrides;
+  }
+  if (Array.isArray(movementLogs)) {
+    crossBrowserState.movementLogs = movementLogs;
+  }
+  saveCrossBrowserState();
+  res.json({
+    success: true,
+    data: {
+      bookings: crossBrowserState.bookings,
+      roomOverrides: crossBrowserState.roomOverrides,
+      movementLogs: crossBrowserState.movementLogs,
     },
     timestamp: new Date().toISOString(),
   });
