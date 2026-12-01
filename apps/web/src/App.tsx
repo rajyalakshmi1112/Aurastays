@@ -449,6 +449,15 @@ export default function App() {
     );
   };
 
+  const handleCheckoutReservation = (roomNumber: string) => {
+    setReservations((prev) =>
+      prev.map((r) =>
+        r.roomNumber === roomNumber ? { ...r, status: 'CHECKED_OUT' } : r
+      )
+    );
+    addToast('info', 'Guest Checked Out', `Room ${roomNumber} has been checked out and released for cleaning.`);
+  };
+
   // Action: Post charge to guest folio
   const handlePostFolioCharge = (
     resId: string,
@@ -521,6 +530,8 @@ export default function App() {
           theme={theme}
           onToggleTheme={toggleTheme}
           isEmbeddedInAdmin={false}
+          onBookRoom={handleCreateReservation}
+          onCheckoutRoom={handleCheckoutReservation}
         />
       </>
     );
@@ -582,6 +593,8 @@ export default function App() {
               theme={theme}
               onToggleTheme={toggleTheme}
               isEmbeddedInAdmin={true}
+              onBookRoom={handleCreateReservation}
+              onCheckoutRoom={handleCheckoutReservation}
             />
           ) : currentModule === 'reception-booking' ? (
             /* Room Booking & Reception Management (FIFO) */

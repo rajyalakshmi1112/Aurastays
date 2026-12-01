@@ -27,6 +27,17 @@ import {
   ChevronRight,
   Calendar,
   Lock,
+  Plus,
+  X,
+  User,
+  KeyRound,
+  DoorOpen,
+  DollarSign,
+  Check,
+  AlertTriangle,
+  QrCode,
+  FileText,
+  BadgeCheck,
 } from 'lucide-react';
 import { ReservationRecord, RestaurantOrder, MemberRecord } from '../../types';
 import { ThemeToggle } from '../../components/ThemeToggle';
@@ -46,6 +57,8 @@ export interface ReceptionPortalViewProps {
   theme?: 'light' | 'dark';
   onToggleTheme?: () => void;
   isEmbeddedInAdmin?: boolean;
+  onBookRoom?: (data: Omit<ReservationRecord, 'id' | 'bookingReference' | 'folioBalance'>) => void;
+  onCheckoutRoom?: (roomNumber: string) => void;
 }
 
 // Full 110-room inventory with categorized categories according to hotel specifications
@@ -66,7 +79,10 @@ interface RoomInventoryItem {
 }
 
 // 1. Initial 110 Rooms Mock Generator
-const generateHotelRooms = (activeReservations: ReservationRecord[]): RoomInventoryItem[] => {
+const generateHotelRooms = (
+  activeReservations: ReservationRecord[],
+  statusOverrides: Record<string, 'VACANT_CLEAN' | 'VACANT_DIRTY'> = {}
+): RoomInventoryItem[] => {
   const categories = [
     { name: 'Single Room - Standard', bed: '1 Single Comfort Bed', rate: 1000 },
     { name: 'Single Room - Deluxe', bed: '1 Queen Bed', rate: 1400 },
@@ -103,7 +119,7 @@ const generateHotelRooms = (activeReservations: ReservationRecord[]): RoomInvent
           category: matchingRes.roomType || cat.name,
           bedType: cat.bed,
           ratePer12Hrs: matchingRes.totalAmount || cat.rate,
-          status: matchingRes.status === 'CHECKED_IN' ? 'OCCUPIED' : 'INSPECTED',
+          status: 'OCCUPIED',
           guestName: matchingRes.guestName,
           guestPhone: matchingRes.guestPhone,
           inTime: matchingRes.checkInDate,
@@ -112,10 +128,22 @@ const generateHotelRooms = (activeReservations: ReservationRecord[]): RoomInvent
           bookingRef: matchingRes.bookingReference,
           keyCard: `K-${roomNum}`,
         });
+      } else if (statusOverrides[roomNum]) {
+        rooms.push({
+          number: roomNum,
+          floor: f,
+          category: cat.name,
+          bedType: cat.bed,
+          ratePer12Hrs: cat.rate,
+          status: statusOverrides[roomNum],
+        });
       } else {
-        // Some initial sample occupied rooms if reservations is empty
+        // Initial sample occupied rooms remain occupied unless checked out
+        const wasCheckedOut = activeReservations.some(
+          (r) => r.roomNumber === roomNum && r.status === 'CHECKED_OUT'
+        );
         const isStaticOccupied =
-          ['101', '104', '201', '215', '302'].includes(roomNum) && activeReservations.length === 0;
+          ['101', '104', '201', '215', '302'].includes(roomNum) && !wasCheckedOut;
 
         if (isStaticOccupied) {
           const sampleGuests: Record<string, { name: string; phone: string; in: string; out: string; bal: number }> = {
@@ -352,6 +380,8 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
   theme,
   onToggleTheme,
   isEmbeddedInAdmin = false,
+  onBookRoom,
+  onCheckoutRoom,
 }) => {
   // Navigation Tabs for Reception View
   const [activeTab, setActiveTab] = useState<'cockpit' | 'rooms' | 'members' | 'orders' | 'logs'>('cockpit');
@@ -380,8 +410,60 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
     return () => clearInterval(timer);
   }, []);
 
+  // Dynamic reservations and overrides
+  const [dynamicReservations, setDynamicReservations] = useState<ReservationRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem('aurastays_reception_bookings');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const map = new Map<string, ReservationRecord>();
+          reservations.forEach((r) => map.set(r.id, r));
+          parsed.forEach((r: ReservationRecord) => map.set(r.id, r));
+          return Array.from(map.values());
+        }
+      }
+    } catch {}
+    return reservations;
+  });
+
+  const [roomStatusOverrides, setRoomStatusOverrides] = useState<Record<string, 'VACANT_CLEAN' | 'VACANT_DIRTY'>>(() => {
+    try {
+      const saved = localStorage.getItem('aurastays_room_overrides');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {};
+  });
+
+  // Movement Logs (Guest Check-in / Check-out activity audit trail)
+  const [movementLogs, setMovementLogs] = useState<MovementLog[]>(() => {
+    try {
+      const saved = localStorage.getItem('aurastays_movement_logs');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {}
+    return INITIAL_MOVEMENT_LOGS;
+  });
+
+  // Keep dynamicReservations updated when prop changes
+  useEffect(() => {
+    setDynamicReservations((prev) => {
+      const prevIds = new Set(prev.map((r) => r.id));
+      const incoming = reservations.filter((r) => !prevIds.has(r.id));
+      if (incoming.length > 0) {
+        return [...incoming, ...prev];
+      }
+      return prev;
+    });
+  }, [reservations]);
+
   // Compute Full 110-room status
-  const allRooms = useMemo(() => generateHotelRooms(reservations), [reservations]);
+  const allRooms = useMemo(
+    () => generateHotelRooms(dynamicReservations, roomStatusOverrides),
+    [dynamicReservations, roomStatusOverrides]
+  );
 
   const bookedRoomsCount = useMemo(() => allRooms.filter((r) => r.status === 'OCCUPIED').length, [allRooms]);
   const emptyRoomsCount = useMemo(() => allRooms.filter((r) => r.status === 'VACANT_CLEAN').length, [allRooms]);
@@ -438,7 +520,7 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
 
   // Filtered Movement Logs
   const filteredMovementLogs = useMemo(() => {
-    return INITIAL_MOVEMENT_LOGS.filter((l) => {
+    return movementLogs.filter((l) => {
       const matchesType = movementFilter === 'ALL' || l.type === movementFilter;
       const query = movementSearch.trim().toLowerCase();
       const matchesSearch =
@@ -450,7 +532,286 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
 
       return matchesType && matchesSearch;
     });
-  }, [movementFilter, movementSearch]);
+  }, [movementLogs, movementFilter, movementSearch]);
+
+  // BOOKING MODAL STATES
+  const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+  const [bookingRoomNumber, setBookingRoomNumber] = useState('');
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+  const [guestEmail, setGuestEmail] = useState('');
+  const [idType, setIdType] = useState('Aadhaar Card');
+  const [idNumber, setIdNumber] = useState('');
+  const [customerType, setCustomerType] = useState<'STANDARD' | 'MEMBER'>('STANDARD');
+  const [selectedMemberId, setSelectedMemberId] = useState('');
+  const [stayDuration, setStayDuration] = useState<'12_HOURS' | '1_NIGHT' | '2_NIGHTS' | '3_NIGHTS'>('12_HOURS');
+  const [guestCount, setGuestCount] = useState(1);
+  const [paymentMode, setPaymentMode] = useState<'CASH' | 'UPI' | 'CARD' | 'UNPAID'>('UPI');
+  const [issueKeyCard, setIssueKeyCard] = useState(true);
+  const [specialRequests, setSpecialRequests] = useState('');
+  const [bookingNotification, setBookingNotification] = useState<{ type: 'success' | 'info'; text: string } | null>(null);
+
+  // CONFIRMED VOUCHER SLIP
+  const [confirmedBookingSlip, setConfirmedBookingSlip] = useState<{
+    bookingRef: string;
+    roomNumber: string;
+    roomCategory: string;
+    guestName: string;
+    guestPhone: string;
+    checkInDate: string;
+    checkOutDate: string;
+    keyCard: string;
+    totalAmount: number;
+    paymentMode: string;
+    paymentStatus: string;
+    dutyOfficer: string;
+    counter: string;
+  } | null>(null);
+
+  // CHECK-OUT MODAL STATES
+  const [isCheckoutModalOpen, setIsCheckoutModalOpen] = useState(false);
+  const [checkoutRoom, setCheckoutRoom] = useState<RoomInventoryItem | null>(null);
+  const [checkoutPaymentMode, setCheckoutPaymentMode] = useState<'CASH' | 'UPI' | 'CARD'>('UPI');
+  const [keyCardReturned, setKeyCardReturned] = useState(true);
+
+  // Selected room for booking calculations
+  const selectedRoomForForm = useMemo(() => {
+    return allRooms.find((r) => r.number === bookingRoomNumber) || allRooms.find((r) => r.status === 'VACANT_CLEAN') || allRooms[0];
+  }, [allRooms, bookingRoomNumber]);
+
+  const computedTotal = useMemo(() => {
+    if (!selectedRoomForForm) return 1000;
+    const base = selectedRoomForForm.ratePer12Hrs;
+    let multiplier = 1;
+    if (stayDuration === '1_NIGHT') multiplier = 1.5;
+    else if (stayDuration === '2_NIGHTS') multiplier = 3.0;
+    else if (stayDuration === '3_NIGHTS') multiplier = 4.5;
+
+    let sub = base * multiplier;
+    if (customerType === 'MEMBER') {
+      sub = sub * 0.9; // 10% loyalty discount
+    }
+    return Math.round(sub * 1.05); // 5% GST
+  }, [selectedRoomForForm, stayDuration, customerType]);
+
+  const handleOpenBookingModal = (room?: RoomInventoryItem | null) => {
+    if (room) {
+      setBookingRoomNumber(room.number);
+    } else {
+      const firstAvailable = allRooms.find((r) => r.status === 'VACANT_CLEAN');
+      setBookingRoomNumber(firstAvailable ? firstAvailable.number : '102');
+    }
+    setGuestName('');
+    setGuestPhone('');
+    setGuestEmail('');
+    setIdNumber('');
+    setIdType('Aadhaar Card');
+    setCustomerType('STANDARD');
+    setSelectedMemberId('');
+    setStayDuration('12_HOURS');
+    setGuestCount(1);
+    setPaymentMode('UPI');
+    setIssueKeyCard(true);
+    setSpecialRequests('');
+    setIsBookingModalOpen(true);
+  };
+
+  const handleSelectMember = (memId: string) => {
+    setSelectedMemberId(memId);
+    if (!memId) {
+      setCustomerType('STANDARD');
+      return;
+    }
+    const mem = INITIAL_MEMBERS_LIST.find((m) => m.id === memId);
+    if (mem) {
+      setCustomerType('MEMBER');
+      setGuestName(mem.name);
+      setGuestPhone(mem.phone);
+      setGuestEmail(mem.email);
+      setIdType('Passport / Member ID');
+      setIdNumber(mem.memberNumber);
+    }
+  };
+
+  const handleConfirmBooking = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bookingRoomNumber || !guestName.trim() || !guestPhone.trim() || !idNumber.trim()) {
+      alert('Please fill all required guest details (Name, Phone, ID Proof, and Room).');
+      return;
+    }
+
+    const room = allRooms.find((r) => r.number === bookingRoomNumber) || selectedRoomForForm;
+    const newRef = `BK-${Date.now().toString().slice(-6)}`;
+    const checkIn = `Today, ${currentTime}`;
+    const checkOut =
+      stayDuration === '12_HOURS'
+        ? `Today (${new Date(Date.now() + 12 * 3600000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })})`
+        : `${new Date(Date.now() + 86400000).toLocaleDateString('en-GB')} (11:00 AM Checkout)`;
+
+    const newRecord: ReservationRecord = {
+      id: `res-${Date.now()}`,
+      bookingReference: newRef,
+      guestName: guestName.trim(),
+      guestEmail: guestEmail.trim() || `${guestName.toLowerCase().replace(/\s+/g, '')}@guest.aurastays.com`,
+      guestPhone: guestPhone.trim(),
+      isVip: customerType === 'MEMBER',
+      memberTier: customerType === 'MEMBER' ? 'GOLD' : undefined,
+      roomNumber: room.number,
+      roomType: room.category,
+      checkInDate: checkIn,
+      checkOutDate: checkOut,
+      status: 'CHECKED_IN',
+      folioBalance: paymentMode === 'UNPAID' ? computedTotal : 0,
+      totalAmount: computedTotal,
+      paymentStatus: paymentMode === 'UNPAID' ? 'UNPAID' : 'PAID',
+      specialRequests: specialRequests.trim() || 'Front Desk Room Allocation',
+    };
+
+    setDynamicReservations((prev) => {
+      const updated = [newRecord, ...prev];
+      try {
+        localStorage.setItem('aurastays_reception_bookings', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
+    onBookRoom?.(newRecord);
+
+    setRoomStatusOverrides((prev) => {
+      const next = { ...prev };
+      delete next[room.number];
+      try {
+        localStorage.setItem('aurastays_room_overrides', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
+    const newLog: MovementLog = {
+      id: `mov-${Date.now()}`,
+      type: 'CHECK_IN',
+      guestName: newRecord.guestName,
+      guestPhone: newRecord.guestPhone,
+      roomNumber: room.number,
+      roomCategory: room.category,
+      timestamp: `Today, ${currentTime}`,
+      idProof: `${idType} (${idNumber}) (Verified)`,
+      keyCardStatus: issueKeyCard ? `Key Card #K-${room.number} Handed Over` : 'Digital PIN Access Issued',
+      settlementStatus: paymentMode === 'UNPAID' ? 'Folio Active (Billed to Room)' : `Paid ₹${computedTotal.toLocaleString()} via ${paymentMode}`,
+      dutyOfficer: `${receptionist.name} (${receptionist.counter || 'Terminal 01'})`,
+      notes: specialRequests || 'Counter walk-in check-in',
+    };
+
+    setMovementLogs((prev) => {
+      const updated = [newLog, ...prev];
+      try {
+        localStorage.setItem('aurastays_movement_logs', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
+    setIsBookingModalOpen(false);
+
+    setConfirmedBookingSlip({
+      bookingRef: newRef,
+      roomNumber: room.number,
+      roomCategory: room.category,
+      guestName: newRecord.guestName,
+      guestPhone: newRecord.guestPhone,
+      checkInDate: checkIn,
+      checkOutDate: checkOut,
+      keyCard: `K-${room.number}`,
+      totalAmount: computedTotal,
+      paymentMode,
+      paymentStatus: newRecord.paymentStatus,
+      dutyOfficer: receptionist.name,
+      counter: receptionist.counter || 'Terminal 01 - Main Lobby',
+    });
+
+    setBookingNotification({
+      type: 'success',
+      text: `Room ${room.number} successfully booked for ${newRecord.guestName}! Keycard #K-${room.number} issued.`,
+    });
+    setTimeout(() => setBookingNotification(null), 5000);
+  };
+
+  const handleOpenCheckoutModal = (room: RoomInventoryItem) => {
+    setCheckoutRoom(room);
+    setCheckoutPaymentMode('UPI');
+    setKeyCardReturned(true);
+    setIsCheckoutModalOpen(true);
+  };
+
+  const handleConfirmCheckout = () => {
+    if (!checkoutRoom) return;
+    const r = checkoutRoom;
+
+    setDynamicReservations((prev) => {
+      const updated = prev.map((res) =>
+        res.roomNumber === r.number ? { ...res, status: 'CHECKED_OUT' as const } : res
+      );
+      try {
+        localStorage.setItem('aurastays_reception_bookings', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
+    onCheckoutRoom?.(r.number);
+
+    setRoomStatusOverrides((prev) => {
+      const next = { ...prev, [r.number]: 'VACANT_DIRTY' as const };
+      try {
+        localStorage.setItem('aurastays_room_overrides', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+
+    const checkOutLog: MovementLog = {
+      id: `mov-${Date.now()}`,
+      type: 'CHECK_OUT',
+      guestName: r.guestName || 'In-House Guest',
+      guestPhone: r.guestPhone || '+91 98765 00000',
+      roomNumber: r.number,
+      roomCategory: r.category,
+      timestamp: `Today, ${currentTime}`,
+      idProof: 'Verified at Intake',
+      keyCardStatus: keyCardReturned ? `Key Card #K-${r.number} Returned & Deactivated` : 'Key Card Retained',
+      settlementStatus: `Settled to ₹0.00 via ${checkoutPaymentMode}`,
+      dutyOfficer: `${receptionist.name} (${receptionist.counter || 'Terminal 01'})`,
+      notes: 'Guest checked out successfully at Reception Desk',
+    };
+
+    setMovementLogs((prev) => {
+      const updated = [checkOutLog, ...prev];
+      try {
+        localStorage.setItem('aurastays_movement_logs', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
+
+    setIsCheckoutModalOpen(false);
+    setCheckoutRoom(null);
+
+    setBookingNotification({
+      type: 'info',
+      text: `Guest ${r.guestName} checked out of Room ${r.number}. Room marked for Housekeeping.`,
+    });
+    setTimeout(() => setBookingNotification(null), 5000);
+  };
+
+  const handleMarkClean = (roomNumber: string) => {
+    setRoomStatusOverrides((prev) => {
+      const next = { ...prev, [roomNumber]: 'VACANT_CLEAN' as const };
+      try {
+        localStorage.setItem('aurastays_room_overrides', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    setBookingNotification({
+      type: 'success',
+      text: `Room ${roomNumber} marked Clean & Ready for Intake.`,
+    });
+    setTimeout(() => setBookingNotification(null), 4000);
+  };
 
   return (
     <div className={`space-y-6 ${!isEmbeddedInAdmin ? 'min-h-screen bg-slate-50 dark:bg-slate-950 p-4 sm:p-6 lg:p-8' : ''}`}>
@@ -464,7 +825,7 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
             </span>
             <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
-              <span>View-Only Active</span>
+              <span>Intake & Booking Active</span>
             </span>
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
               • Terminal IST Clock: <strong className="font-mono text-slate-800 dark:text-slate-200">{currentTime}</strong>
@@ -482,7 +843,16 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
         </div>
 
         {/* Action Controls & Logout */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => handleOpenBookingModal(null)}
+            className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-2 active:scale-95 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>+ Book Room (Walk-in)</span>
+          </button>
+
           <button
             onClick={() => window.print()}
             className="px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-700 transition-colors flex items-center gap-1.5 shadow-2xs"
@@ -505,6 +875,25 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
           )}
         </div>
       </div>
+
+      {/* Booking Notification Banner */}
+      {bookingNotification && (
+        <div
+          className={`p-3.5 rounded-2xl border text-xs font-semibold flex items-center justify-between gap-2 shadow-xs animate-in slide-in-from-top-2 duration-200 ${
+            bookingNotification.type === 'success'
+              ? 'bg-emerald-50 dark:bg-emerald-950/80 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+              : 'bg-blue-50 dark:bg-blue-950/80 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{bookingNotification.text}</span>
+          </div>
+          <button onClick={() => setBookingNotification(null)} className="p-1 hover:opacity-75">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* KPI Counters Banner */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
@@ -586,7 +975,7 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
             <Calendar className="w-4 h-4 text-slate-500" />
           </div>
           <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
-            {INITIAL_MOVEMENT_LOGS.length}
+            {movementLogs.length}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Check-in / Check-out Records</div>
         </div>
@@ -599,7 +988,7 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
           { id: 'rooms', label: `🏨 Booked & Empty Rooms (${allRooms.length})`, icon: BedDouble },
           { id: 'members', label: `⭐ Membership List (${INITIAL_MEMBERS_LIST.length})`, icon: CreditCard },
           { id: 'orders', label: `🍽️ Room F&B Orders (${orders.length})`, icon: UtensilsCrossed },
-          { id: 'logs', label: `📋 All Activity Logs & Movement (${INITIAL_MOVEMENT_LOGS.length})`, icon: ArrowDownRight },
+          { id: 'logs', label: `📋 All Activity Logs & Movement (${movementLogs.length})`, icon: ArrowDownRight },
         ].map((tab) => {
           const isSelected = activeTab === tab.id;
           return (
@@ -684,13 +1073,34 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="text-right">
-                      <div className="font-bold font-mono text-slate-900 dark:text-white">
-                        {room.status === 'OCCUPIED' ? `₹${room.folioBalance} Folio` : `₹${room.ratePer12Hrs} / 12h`}
+                    <div className="text-right flex items-center gap-2.5">
+                      <div>
+                        <div className="font-bold font-mono text-slate-900 dark:text-white">
+                          {room.status === 'OCCUPIED' ? `₹${room.folioBalance} Folio` : `₹${room.ratePer12Hrs} / 12h`}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {room.status === 'OCCUPIED' ? room.outTime : 'Clean & Inspected'}
+                        </div>
                       </div>
-                      <div className="text-[10px] text-slate-400">
-                        {room.status === 'OCCUPIED' ? room.outTime : 'Clean & Inspected'}
-                      </div>
+
+                      {room.status !== 'OCCUPIED' ? (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenBookingModal(room)}
+                          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-2xs cursor-pointer flex items-center gap-1 active:scale-95"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Book</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenCheckoutModal(room)}
+                          className="px-2 py-1 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-lg text-[10px] font-bold"
+                        >
+                          Out
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -846,7 +1256,7 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
             </div>
 
             <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
-              {INITIAL_MOVEMENT_LOGS.slice(0, 4).map((log) => {
+              {movementLogs.slice(0, 4).map((log) => {
                 const isCheckIn = log.type === 'CHECK_IN';
                 return (
                   <div
@@ -1041,9 +1451,25 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
                         <span>Schedule:</span>
                         <span className="font-medium">{r.outTime || '11:00 Checkout'}</span>
                       </div>
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          Key: {r.keyCard || `K-${r.number}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenCheckoutModal(r);
+                          }}
+                          className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 dark:hover:bg-rose-900/80 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-lg text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+                        >
+                          <DoorOpen className="w-3 h-3" />
+                          <span>Check Out</span>
+                        </button>
+                      </div>
                     </div>
-                  ) : (
-                    /* Empty Room Details */
+                  ) : isClean ? (
+                    /* Empty Clean Room Details */
                     <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-emerald-200/80 dark:border-emerald-900/40 flex items-center justify-between">
                       <div>
                         <div className="text-[10px] text-slate-400">12-Hour Tariff:</div>
@@ -1051,9 +1477,51 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
                           ₹{r.ratePer12Hrs.toLocaleString()}
                         </div>
                       </div>
-                      <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-950 px-2 py-1 rounded-lg">
-                        Ready for Intake
-                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenBookingModal(r);
+                        }}
+                        className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+                        title="Book Room & Check In Guest"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Book Room</span>
+                      </button>
+                    </div>
+                  ) : (
+                    /* Dirty / Housekeeping Room Details */
+                    <div className="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-amber-200/80 dark:border-amber-900/40 flex items-center justify-between">
+                      <div>
+                        <div className="text-[10px] text-slate-400">Housekeeping:</div>
+                        <div className="font-bold font-mono text-xs text-amber-700 dark:text-amber-400">
+                          Dirty / Cleaning
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleMarkClean(r.number);
+                          }}
+                          className="px-2 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 dark:bg-amber-950 dark:text-amber-300 rounded-lg text-[10px] font-bold transition-all cursor-pointer"
+                          title="Mark clean after housekeeping"
+                        >
+                          Mark Clean
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleOpenBookingModal(r);
+                          }}
+                          className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold shadow-2xs transition-all cursor-pointer"
+                        >
+                          Book
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -1352,7 +1820,7 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
                       : 'text-slate-500 hover:text-slate-900'
                   }`}
                 >
-                  All ({INITIAL_MOVEMENT_LOGS.length})
+                  All ({movementLogs.length})
                 </button>
                 <button
                   onClick={() => setMovementFilter('CHECK_IN')}
@@ -1462,6 +1930,481 @@ export const ReceptionPortalView: React.FC<ReceptionPortalViewProps> = ({
                 })}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 1: FRONT DESK ROOM BOOKING & GUEST INTAKE */}
+      {isBookingModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-2xl w-full overflow-hidden max-h-[92vh] flex flex-col">
+            {/* Modal Header */}
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-950/50 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white flex items-center justify-center shadow-xs">
+                  <ConciergeBell className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>Front Desk Room Booking & Intake</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                      Walk-in / Direct
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Duty Officer: <strong>{receptionist.name}</strong> • Counter: {receptionist.counter || 'Terminal 01'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBookingModalOpen(false)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Form */}
+            <form onSubmit={handleConfirmBooking} className="p-6 space-y-4 text-xs overflow-y-auto flex-1">
+              {/* Room Selection Banner */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="block font-bold text-slate-800 dark:text-slate-200">
+                    Allocated Room Number *
+                  </label>
+                  <span className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
+                    Tariff: ₹{selectedRoomForForm.ratePer12Hrs.toLocaleString()} / 12 Hours
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <select
+                      value={bookingRoomNumber}
+                      onChange={(e) => setBookingRoomNumber(e.target.value)}
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-slate-900 dark:text-white text-xs focus:ring-2 focus:ring-emerald-500/20"
+                    >
+                      {allRooms.map((rm) => (
+                        <option
+                          key={rm.number}
+                          value={rm.number}
+                          disabled={rm.status === 'OCCUPIED'}
+                        >
+                          Room {rm.number} — {rm.category} (Floor {rm.floor}) {rm.status === 'OCCUPIED' ? '• [Occupied]' : rm.status === 'VACANT_DIRTY' ? '• [Cleaning]' : '• [Ready]'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-300">
+                    <div className="font-semibold text-slate-900 dark:text-white">{selectedRoomForForm.category}</div>
+                    <div className="text-slate-400">Floor {selectedRoomForForm.floor} • {selectedRoomForForm.bedType}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Guest Profile & Quick Loyalty Member Fill */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider text-[11px]">
+                    Guest Personal & Identification Details
+                  </span>
+
+                  {/* Loyalty Member Picker */}
+                  <div className="flex items-center gap-1.5 text-[11px]">
+                    <Award className="w-3.5 h-3.5 text-purple-600" />
+                    <span className="text-slate-500">Club Member?</span>
+                    <select
+                      value={selectedMemberId}
+                      onChange={(e) => handleSelectMember(e.target.value)}
+                      className="px-2 py-1 bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 text-purple-700 dark:text-purple-300 rounded-lg font-bold text-[10px]"
+                    >
+                      <option value="">Standard Walk-in Guest</option>
+                      {INITIAL_MEMBERS_LIST.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          ⭐ {m.name} ({m.tier} • {m.memberNumber})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                      Guest Full Name *
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Rajesh Kumar"
+                        value={guestName}
+                        onChange={(e) => setGuestName(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                      Mobile Phone Number *
+                    </label>
+                    <div className="relative">
+                      <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. +91 98765 43210"
+                        value={guestPhone}
+                        onChange={(e) => setGuestPhone(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                      Guest Email
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="email"
+                        placeholder="e.g. guest@gmail.com"
+                        value={guestEmail}
+                        onChange={(e) => setGuestEmail(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                      Govt ID Proof Type *
+                    </label>
+                    <select
+                      value={idType}
+                      onChange={(e) => setIdType(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    >
+                      <option value="Aadhaar Card">Aadhaar Card</option>
+                      <option value="Passport">Passport</option>
+                      <option value="Driving License">Driving License</option>
+                      <option value="Voter ID">Voter ID</option>
+                      <option value="PAN Card">PAN Card</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                      ID Proof Number *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. **** 4892 or Z981248"
+                      value={idNumber}
+                      onChange={(e) => setIdNumber(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Stay Duration & Schedule */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                    Stay Duration & Package
+                  </label>
+                  <select
+                    value={stayDuration}
+                    onChange={(e) => setStayDuration(e.target.value as any)}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  >
+                    <option value="12_HOURS">12-Hour Transit Stay (Standard Tariff)</option>
+                    <option value="1_NIGHT">1 Night Standard (11:00 AM Checkout Next Day)</option>
+                    <option value="2_NIGHTS">2 Nights Extended Stay</option>
+                    <option value="3_NIGHTS">3 Nights Extended Stay</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                    Number of Guests
+                  </label>
+                  <select
+                    value={guestCount}
+                    onChange={(e) => setGuestCount(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  >
+                    <option value={1}>1 Guest (Primary)</option>
+                    <option value={2}>2 Guests</option>
+                    <option value={3}>3 Guests</option>
+                    <option value={4}>4 Guests (Family)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Billing & Settlement */}
+              <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-emerald-900 dark:text-emerald-200">
+                    Billing & Payment Settlement
+                  </span>
+                  <div className="text-right">
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400">Total (incl. 5% GST): </span>
+                    <span className="text-base font-black font-mono text-emerald-700 dark:text-emerald-300">
+                      ₹{computedTotal.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 mb-1">
+                      Payment Mode
+                    </label>
+                    <select
+                      value={paymentMode}
+                      onChange={(e) => setPaymentMode(e.target.value as any)}
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-xl font-bold text-slate-900 dark:text-white"
+                    >
+                      <option value="UPI">UPI (GooglePay / PhonePe / Paytm)</option>
+                      <option value="CASH">Cash at Counter</option>
+                      <option value="CARD">Credit / Debit Card (POS Swipe)</option>
+                      <option value="UNPAID">Post to Room Folio (Pay at Checkout)</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-5">
+                    <input
+                      type="checkbox"
+                      id="issueKeyCard"
+                      checked={issueKeyCard}
+                      onChange={(e) => setIssueKeyCard(e.target.checked)}
+                      className="w-4 h-4 text-emerald-600 rounded-md focus:ring-emerald-500 cursor-pointer"
+                    />
+                    <label htmlFor="issueKeyCard" className="text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+                      Encode & Issue RFID Keycard (#K-{selectedRoomForForm.number})
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              {/* Special Requests */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 font-semibold mb-1">
+                  Special Notes / Guest Preferences (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Quiet floor requested, extra pillows, early breakfast"
+                  value={specialRequests}
+                  onChange={(e) => setSpecialRequests(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white"
+                />
+              </div>
+
+              {/* Form Actions */}
+              <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsBookingModalOpen(false)}
+                  className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-xs transition-colors"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs rounded-xl shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Confirm Booking & Check In Guest</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: CONFIRMED BOOKING SLIP & KEYCARD VOUCHER */}
+      {confirmedBookingSlip && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-md w-full overflow-hidden p-6 space-y-4">
+            {/* Header */}
+            <div className="text-center space-y-1">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-xs">
+                <CheckCircle2 className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                Booking Confirmed & Room Allocated!
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                AURAStays Front Desk Guest Check-in Voucher
+              </p>
+            </div>
+
+            {/* Slip Card */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs font-mono">
+              <div className="flex justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+                <span className="text-slate-400 font-sans">Booking Ref:</span>
+                <span className="font-bold text-blue-600 dark:text-blue-400">{confirmedBookingSlip.bookingRef}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400 font-sans">Room Allocated:</span>
+                <span className="font-bold text-slate-900 dark:text-white">
+                  Room {confirmedBookingSlip.roomNumber} ({confirmedBookingSlip.roomCategory})
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400 font-sans">Guest Name:</span>
+                <span className="font-bold text-slate-900 dark:text-white font-sans">{confirmedBookingSlip.guestName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400 font-sans">Contact:</span>
+                <span className="text-slate-700 dark:text-slate-300">{confirmedBookingSlip.guestPhone}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400 font-sans">Key Card Issued:</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>{confirmedBookingSlip.keyCard}</span>
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400 font-sans">Tariff & Billing:</span>
+                <span className="font-bold text-slate-900 dark:text-white">
+                  ₹{confirmedBookingSlip.totalAmount.toLocaleString()} ({confirmedBookingSlip.paymentMode})
+                </span>
+              </div>
+              <div className="flex justify-between border-t border-slate-200 dark:border-slate-800 pt-2">
+                <span className="text-slate-400 font-sans">Duty Officer:</span>
+                <span className="font-sans text-slate-600 dark:text-slate-300">{confirmedBookingSlip.dutyOfficer}</span>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center justify-between gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print Slip</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConfirmedBookingSlip(null)}
+                className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+              >
+                Done / View Room Grid
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: GUEST CHECK-OUT & FOLIO SETTLEMENT */}
+      {isCheckoutModalOpen && checkoutRoom && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl max-w-md w-full overflow-hidden p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                  <DoorOpen className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Guest Check-Out & Folio Settlement
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Room {checkoutRoom.number} • {checkoutRoom.category}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCheckoutModalOpen(false)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs space-y-2">
+              <div className="flex justify-between">
+                <span className="text-slate-400">In-House Guest:</span>
+                <span className="font-bold text-slate-900 dark:text-white">{checkoutRoom.guestName || 'In-House Guest'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Phone Contact:</span>
+                <span className="font-mono text-slate-700 dark:text-slate-300">{checkoutRoom.guestPhone || 'No contact'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-400">Outstanding Folio Balance:</span>
+                <span className="font-mono font-bold text-rose-600 dark:text-rose-400 text-sm">
+                  ₹{checkoutRoom.folioBalance || 0}
+                </span>
+              </div>
+            </div>
+
+            {/* Settlement Mode */}
+            <div className="space-y-2 text-xs">
+              <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                Folio Settlement Mode
+              </label>
+              <select
+                value={checkoutPaymentMode}
+                onChange={(e) => setCheckoutPaymentMode(e.target.value as any)}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl font-bold text-slate-900 dark:text-white"
+              >
+                <option value="UPI">UPI (GooglePay / PhonePe / Paytm)</option>
+                <option value="CASH">Cash at Counter</option>
+                <option value="CARD">Credit / Debit Card (POS Swipe)</option>
+              </select>
+
+              <div className="flex items-center gap-2 pt-2">
+                <input
+                  type="checkbox"
+                  id="returnKey"
+                  checked={keyCardReturned}
+                  onChange={(e) => setKeyCardReturned(e.target.checked)}
+                  className="w-4 h-4 text-rose-600 rounded-md focus:ring-rose-500 cursor-pointer"
+                />
+                <label htmlFor="returnKey" className="text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                  Key Card #K-{checkoutRoom.number} Returned & Deactivated
+                </label>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex items-center justify-between gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setIsCheckoutModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-slate-600 dark:text-slate-400 font-semibold text-xs"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={handleConfirmCheckout}
+                className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <DoorOpen className="w-4 h-4" />
+                <span>Complete Check-Out & Release Room</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
