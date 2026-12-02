@@ -37,4 +37,5 @@ Thumbs.db
 .idea/
 
 # Runtime API State
+data/
 apps/api/data/
